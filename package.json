@@ -1,0 +1,15 @@
+{
+  "name": "mybk-hcmut-portal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-tailwindcss": "^4.4.0",
+    "globals": "^17.15.0"
+  }
+}
