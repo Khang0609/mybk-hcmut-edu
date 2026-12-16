@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import type { CourseId, GroupId, KetquaId, RegisterResult, StudentSession } from '../../../shared/types.ts';
+import type { GroupId, KetquaId, StudentSession } from '../../../shared/types.ts';
+import { IconArrowLeft, IconGrid, IconRefresh, IconUserCircle } from '../../core/Icons.tsx';
 import type { AppRoute } from '../../core/router.ts';
-import { notify, type ToastTone } from '../../core/toast.ts';
+import { notify } from '../../core/toast.ts';
 import { CourseSearchPanel } from './CourseSearchPanel.tsx';
 import { HistoryModal, SwitchGroupModal, TimetableModal } from './DkmhModals.tsx';
 import { SemesterSection, SummarySection, type DkmhSectionId } from './DkmhSections.tsx';
 import {
-  MAX_CREDITS,
+  PAGE_SIZE,
   cancelRegistration,
   confirmRegistrations,
   registerGroup,
@@ -14,7 +15,7 @@ import {
   switchGroup
 } from './dkmhStore.ts';
 import { DkmhLeftSidebar, RegistrationSlip } from './RegistrationSlip.tsx';
-import { useDkmhSnapshot } from './useDkmh.ts';
+import { useDkmhCatalog, useDkmhSnapshot } from './useDkmh.ts';
 
 type ActiveModal =
   | { type: 'none' }
@@ -24,63 +25,45 @@ type ActiveModal =
 
 interface DkmhPageProps {
   session: StudentSession;
-  datasetMeta: { totalCourses: number; totalGroups: number } | null;
-  loading: boolean;
-  loadError: boolean;
   onNavigate: (route: AppRoute) => void;
 }
 
-function showFailureToast(
-  notifyFn: (tone: ToastTone, text: string, highlight?: string) => void,
-  res: Extract<RegisterResult, { ok: false }>
-): void {
-  if (res.reason === 'DUPLICATE_COURSE') {
-    notifyFn('error', 'đã được đăng ký. Hãy dùng chức năng "Đổi nhóm" nếu muốn đổi.', `Môn ${res.course.maMH}`);
-  } else if (res.reason === 'MAX_CREDITS') {
-    notifyFn('error', `Không thể đăng ký: vượt quá giới hạn ${MAX_CREDITS} tín chỉ (hiện có ${res.currentCredits} TC).`);
-  } else if (res.reason === 'FULL') {
-    notifyFn('error', `đã đủ sĩ số (${res.group.siSoToiDa}/${res.group.siSoToiDa}).`, `Nhóm lớp ${res.group.nhomLop}`);
-  } else if (res.reason === 'CONFLICT') {
-    const c = res.conflict;
-    notifyFn('error', `vào ${c.slot.thu}.`, `Trùng lịch học với môn ${c.conflictCourse.maMH} (${c.conflictGroup.nhomLop})`);
-  }
-}
-
-export function DkmhPage({ session, datasetMeta, loading, loadError, onNavigate }: DkmhPageProps) {
-  const snapshot = useDkmhSnapshot();
+export function DkmhPage({ session, onNavigate }: DkmhPageProps) {
+  const snapshot = useDkmhSnapshot(session.studentId);
   const [section, setSection] = useState<DkmhSectionId>('semesters');
   const [conflictGuard, setConflictGuard] = useState(true);
   const [modal, setModal] = useState<ActiveModal>({ type: 'none' });
 
-  function handleRegister(nlmhId: GroupId, monHocId: CourseId): void {
-    const res = registerGroup(nlmhId, monHocId, conflictGuard);
-    if (!res.ok) return showFailureToast(notify, res);
-    notify('success', `Đăng ký thành công ${res.course.maMH} - ${res.group.nhomLop}.`);
+  async function handleRegister(nlmhId: GroupId): Promise<void> {
+    const res = await registerGroup(session.studentId, nlmhId, conflictGuard);
+    if (!res.ok) return notify('error', res.message);
+    notify('success', `Đăng ký thành công ${res.data.maMH} - ${res.data.nhomLop}.`);
   }
 
-  function handleSwitch(ketquaId: KetquaId, nlmhId: GroupId): void {
-    const res = switchGroup(ketquaId, nlmhId, conflictGuard);
-    if (!res.ok) return showFailureToast(notify, res);
+  async function handleSwitch(ketquaId: KetquaId, nlmhId: GroupId): Promise<void> {
+    const res = await switchGroup(session.studentId, ketquaId, nlmhId, conflictGuard);
+    if (!res.ok) return notify('error', res.message);
     setModal({ type: 'none' });
-    notify('success', `Đã đổi nhóm ${res.course.maMH} sang ${res.group.nhomLop}.`);
+    notify('success', `Đã đổi nhóm ${res.data.maMH} sang ${res.data.nhomLop}.`);
   }
 
-  function handleCancel(ketquaId: KetquaId, maMH: string): void {
+  async function handleCancel(ketquaId: KetquaId, maMH: string): Promise<void> {
     if (!window.confirm(`Bạn chắc chắn muốn hủy đăng ký ${maMH}?`)) return;
-    if (cancelRegistration(ketquaId)) notify('success', `Đã hủy đăng ký ${maMH}!`);
+    const res = await cancelRegistration(session.studentId, ketquaId);
+    if (!res.ok) return notify('error', res.message);
+    notify('success', `Đã hủy đăng ký ${res.data.maMH || maMH}!`);
   }
 
-  function handleConfirm(): void {
-    if (!confirmRegistrations()) {
-      notify('warning', 'Bạn chưa đăng ký môn học nào để xác nhận.');
-      return;
-    }
+  async function handleConfirm(): Promise<void> {
+    const res = await confirmRegistrations(session.studentId);
+    if (!res.ok) return notify('warning', res.message);
     notify('success', 'Kết quả đăng ký đã được xác nhận!');
   }
 
-  function handleReset(): void {
+  async function handleReset(): Promise<void> {
     if (!window.confirm('Đặt lại toàn bộ kết quả đăng ký thử và lịch sử thao tác?')) return;
-    resetDemoState();
+    const res = await resetDemoState(session.studentId);
+    if (!res.ok) return notify('error', res.message);
     notify('success', 'Đã đặt lại dữ liệu đăng ký thử.');
   }
 
@@ -94,7 +77,7 @@ export function DkmhPage({ session, datasetMeta, loading, loadError, onNavigate 
             <SummarySection registrations={snapshot.registrations} groupById={snapshot.groupById} courseById={snapshot.courseById} confirmed={snapshot.confirmed} onShowSemesters={() => setSection('semesters')} onShowWorkspace={() => setSection('workspace')} />
           ) : null}
           {section === 'workspace' ? (
-            <DkmhWorkspace datasetMeta={datasetMeta} loading={loading} loadError={loadError} conflictGuard={conflictGuard} onConflictGuardChange={setConflictGuard} onBackToSummary={() => setSection('summary')} onOpenModal={setModal} onRegister={handleRegister} onCancel={handleCancel} onConfirm={handleConfirm} />
+            <DkmhWorkspace conflictGuard={conflictGuard} onConflictGuardChange={setConflictGuard} onBackToSummary={() => setSection('summary')} onOpenModal={setModal} onRegister={handleRegister} onCancel={handleCancel} onConfirm={handleConfirm} />
           ) : null}
         </section>
       </div>
@@ -103,10 +86,17 @@ export function DkmhPage({ session, datasetMeta, loading, loadError, onNavigate 
   );
 }
 
+function buildCatalogViewProps(catalog: ReturnType<typeof useDkmhSnapshot>['catalog'], fallbackPage: number) {
+  return {
+    courses: catalog?.courses ?? [],
+    total: catalog?.total ?? 0,
+    totalPages: catalog?.totalPages ?? 1,
+    currentPage: catalog?.page ?? fallbackPage,
+    pageSize: catalog?.pageSize ?? PAGE_SIZE
+  };
+}
+
 function DkmhWorkspace({
-  datasetMeta,
-  loading,
-  loadError,
   conflictGuard,
   onConflictGuardChange,
   onBackToSummary,
@@ -115,33 +105,49 @@ function DkmhWorkspace({
   onCancel,
   onConfirm
 }: {
-  datasetMeta: { totalCourses: number; totalGroups: number } | null;
-  loading: boolean;
-  loadError: boolean;
   conflictGuard: boolean;
   onConflictGuardChange: (v: boolean) => void;
   onBackToSummary: () => void;
   onOpenModal: (m: ActiveModal) => void;
-  onRegister: (nlmhId: GroupId, monHocId: CourseId) => void;
+  onRegister: (nlmhId: GroupId) => void;
   onCancel: (ketquaId: KetquaId, maMH: string) => void;
   onConfirm: () => void;
 }) {
   const snapshot = useDkmhSnapshot();
+  const [appliedQuery, setAppliedQuery] = useState('');
+  const [availOnly, setAvailOnly] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useDkmhCatalog({ q: appliedQuery, availOnly, page: currentPage });
+  const catalog = snapshot.catalog;
+  const viewProps = buildCatalogViewProps(catalog, currentPage);
+
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 bg-blue-700 px-4 py-3 text-white">
         <h3 className="text-sm font-semibold">
-          <i className="fa fa-hand-o-right mr-1.5 text-lime-300" />
           (HK262_D2) Đăng ký bổ sung - Hiệu chỉnh môn học học kỳ 2/2025-2026
         </h3>
-        <button type="button" className="cursor-pointer rounded bg-white/15 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/25" onClick={onBackToSummary}>
-          <i className="fa fa-arrow-left mr-1" /> Quay lại bảng kết quả
+        <button type="button" className="inline-flex cursor-pointer items-center gap-1 rounded bg-white/15 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/25" onClick={onBackToSummary}>
+          <IconArrowLeft className="size-3.5" /> Quay lại bảng kết quả
         </button>
       </div>
       <div className="grid grid-cols-1 gap-4 bg-slate-50 p-4 lg:grid-cols-[260px_1fr]">
-        <DkmhLeftSidebar totalCourses={datasetMeta?.totalCourses ?? null} totalGroups={datasetMeta?.totalGroups ?? null} onOpenTimetable={() => onOpenModal({ type: 'timetable' })} onOpenHistory={() => onOpenModal({ type: 'history' })} onConfirm={onConfirm} />
+        <DkmhLeftSidebar totalCourses={catalog?.totalCourses ?? null} totalGroups={catalog?.totalGroups ?? null} onOpenTimetable={() => onOpenModal({ type: 'timetable' })} onOpenHistory={() => onOpenModal({ type: 'history' })} onConfirm={onConfirm} />
         <div className="min-w-0 space-y-4">
-          <CourseSearchPanel courses={snapshot.dataset?.courses ?? []} registrations={snapshot.registrations} loading={loading} loadError={loadError} conflictGuard={conflictGuard} onConflictGuardChange={onConflictGuardChange} onRegisterGroup={onRegister} />
+          <CourseSearchPanel
+            {...viewProps}
+            registrations={snapshot.registrations}
+            loading={snapshot.catalogLoading}
+            loadError={Boolean(snapshot.catalogError)}
+            availOnly={availOnly}
+            conflictGuard={conflictGuard}
+            onApplySearch={q => { setAppliedQuery(q); setCurrentPage(1); }}
+            onAvailChange={v => { setAvailOnly(v); setCurrentPage(1); }}
+            onPageChange={setCurrentPage}
+            onConflictGuardChange={onConflictGuardChange}
+            onRegisterGroup={onRegister}
+          />
           <RegistrationSlip registrations={snapshot.registrations} groupById={snapshot.groupById} courseById={snapshot.courseById} confirmed={snapshot.confirmed} onOpenSwitch={ketquaId => onOpenModal({ type: 'switch', ketquaId })} onCancel={onCancel} />
         </div>
       </div>
@@ -177,18 +183,18 @@ function DkmhHeader({ session, onHome, onReset }: { session: StudentSession; onH
           MyBK DKMH
         </a>
         <span className="hidden rounded-full bg-white/15 px-2.5 py-0.5 text-xs sm:inline-block">
-          <i className="fa fa-graduation-cap mr-1" /> Cổng Đăng Ký Môn Học (HK262_D2)
+          Cổng Đăng Ký Môn Học (HK262_D2)
         </span>
       </div>
       <div className="flex items-center gap-2.5 text-xs">
-        <span className="hidden text-blue-100 md:inline">
-          <i className="fa fa-user-circle mr-1" /> {session.fullName} ({session.studentId})
+        <span className="hidden items-center gap-1 text-blue-100 md:inline-flex">
+          <IconUserCircle className="size-3.5" /> {session.fullName} ({session.studentId})
         </span>
-        <button type="button" className="cursor-pointer rounded-lg bg-white/15 px-3 py-1.5 font-medium text-white hover:bg-white/25" onClick={onHome}>
-          <i className="fa fa-th-large mr-1" /> Trang chủ
+        <button type="button" className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white/15 px-3 py-1.5 font-medium text-white hover:bg-white/25" onClick={onHome}>
+          <IconGrid className="size-3.5" /> Trang chủ
         </button>
-        <button type="button" className="cursor-pointer rounded-lg bg-amber-400 px-3 py-1.5 font-semibold text-slate-900 hover:bg-amber-300" onClick={onReset} title="Đặt lại toàn bộ dữ liệu đăng ký thử">
-          <i className="fa fa-refresh mr-1" /> Đặt lại
+        <button type="button" className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-amber-400 px-3 py-1.5 font-semibold text-slate-900 hover:bg-amber-300" onClick={onReset} title="Đặt lại toàn bộ dữ liệu đăng ký thử">
+          <IconRefresh className="size-3.5" /> Đặt lại
         </button>
       </div>
     </header>

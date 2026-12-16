@@ -2,7 +2,6 @@ import { toStudentId } from '../../shared/parsers.ts';
 import type { StudentId, StudentSession } from '../../shared/types.ts';
 
 const SESSION_KEY = 'mybk_session_v1';
-
 const DEFAULT_STUDENT_ID = '2550299' as StudentId;
 
 const DEFAULT_STUDENT: Omit<StudentSession, 'loggedInAt'> = {
@@ -14,20 +13,29 @@ const DEFAULT_STUDENT: Omit<StudentSession, 'loggedInAt'> = {
   semester: '20261'
 };
 
+function strOr(val: unknown, fallback: string): string {
+  return typeof val === 'string' && val ? val : fallback;
+}
+
 function parseSession(raw: unknown): StudentSession | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const obj = raw as Record<string, unknown>;
   const studentId = toStudentId(obj.studentId);
   if (!studentId || typeof obj.fullName !== 'string') return null;
-  const isDefaultDemo = studentId === DEFAULT_STUDENT_ID && obj.fullName === 'Sinh viên thử nghiệm';
+
+  const isLegacyDemo = studentId === DEFAULT_STUDENT_ID && obj.fullName === 'Sinh viên thử nghiệm';
+  if (isLegacyDemo) {
+    return { ...DEFAULT_STUDENT, loggedInAt: strOr(obj.loggedInAt, '') };
+  }
+
   return {
     studentId,
-    fullName: isDefaultDemo ? DEFAULT_STUDENT.fullName : obj.fullName,
-    email: isDefaultDemo ? DEFAULT_STUDENT.email : (typeof obj.email === 'string' ? obj.email : `${studentId}@hcmut.edu.vn`),
-    faculty: isDefaultDemo ? DEFAULT_STUDENT.faculty : (typeof obj.faculty === 'string' ? obj.faculty : DEFAULT_STUDENT.faculty),
-    program: isDefaultDemo ? DEFAULT_STUDENT.program : (typeof obj.program === 'string' ? obj.program : DEFAULT_STUDENT.program),
-    semester: isDefaultDemo ? DEFAULT_STUDENT.semester : (typeof obj.semester === 'string' ? obj.semester : DEFAULT_STUDENT.semester),
-    loggedInAt: typeof obj.loggedInAt === 'string' ? obj.loggedInAt : ''
+    fullName: obj.fullName,
+    email: strOr(obj.email, `${studentId}@hcmut.edu.vn`),
+    faculty: strOr(obj.faculty, DEFAULT_STUDENT.faculty),
+    program: strOr(obj.program, DEFAULT_STUDENT.program),
+    semester: strOr(obj.semester, DEFAULT_STUDENT.semester),
+    loggedInAt: strOr(obj.loggedInAt, '')
   };
 }
 

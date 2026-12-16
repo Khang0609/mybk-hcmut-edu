@@ -1,6 +1,6 @@
-import { Fragment } from 'react';
+import { Fragment, useMemo } from 'react';
 import type { ClassGroup, Course, CourseId, GroupId, RegistrationRecord, ScheduleSlot } from '../../../shared/types.ts';
-import { getEffectiveRegisteredCount, isCourseRegistered } from './dkmhStore.ts';
+import { IconCheck, IconChevronDown, IconChevronRight } from '../../core/Icons.tsx';
 
 interface CourseTableProps {
   courses: readonly Course[];
@@ -24,7 +24,7 @@ export function CourseTable(props: CourseTableProps) {
           <th className="px-2.5 py-2">Tên MH</th>
           <th className="w-20 px-2.5 py-2">Số tín chỉ</th>
           <th className="w-16 px-2.5 py-2">BB/TC</th>
-          <th className="w-8 px-2 py-2" />
+          <th className="w-8 p-2" />
         </tr>
       </thead>
       <tbody className="divide-y divide-slate-100">
@@ -44,10 +44,13 @@ function CourseTableBody({
   onToggle,
   onRegisterGroup
 }: CourseTableProps) {
+  const registeredCourseIds = useMemo(() => new Set(registrations.map(r => r.monHocId)), [registrations]);
+  const selectedGroupIds = useMemo(() => new Set(registrations.map(r => r.nlmhId)), [registrations]);
+
   if (loadError) {
     return <tr><td colSpan={7} className="px-3 py-6 text-center text-red-600">Không thể tải dữ liệu môn học.</td></tr>;
   }
-  if (loading) {
+  if (loading && courses.length === 0) {
     return <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-500">Đang tải dữ liệu môn học HK262_D2...</td></tr>;
   }
   if (courses.length === 0) {
@@ -58,7 +61,7 @@ function CourseTableBody({
     <>
       {courses.map((c, idx) => {
         const expanded = expandedIds.has(c.monHocId);
-        const checked = isCourseRegistered(c.monHocId, registrations);
+        const checked = registeredCourseIds.has(c.monHocId);
         return (
           <Fragment key={c.monHocId}>
             <tr
@@ -66,17 +69,19 @@ function CourseTableBody({
               onClick={() => onToggle(c.monHocId)}
             >
               <td className="px-2.5 py-2">{startIndex + idx + 1}</td>
-              <td className="px-1 py-2">{checked ? <i className="fa fa-check text-emerald-600" /> : null}</td>
+              <td className="px-1 py-2">{checked ? <IconCheck className="size-3.5 text-emerald-600" /> : null}</td>
               <td className="px-2.5 py-2 font-semibold text-slate-900">{c.maMH}</td>
               <td className="px-2.5 py-2 text-slate-700">{c.tenMH}</td>
               <td className="px-2.5 py-2">{c.soTinChi}</td>
               <td className="px-2.5 py-2">{c.bbTc}</td>
-              <td className="px-2 py-2 text-slate-400"><i className={`fa ${expanded ? 'fa-angle-down' : 'fa-angle-right'}`} /></td>
+              <td className="p-2 text-slate-400">
+                {expanded ? <IconChevronDown className="size-3.5" /> : <IconChevronRight className="size-3.5" />}
+              </td>
             </tr>
             {expanded ? (
               <tr className="bg-slate-50">
                 <td colSpan={7} className="p-2.5">
-                  <CourseDetailPanel course={c} registered={checked} registrations={registrations} onRegisterGroup={onRegisterGroup} />
+                  <CourseDetailPanel course={c} registered={checked} selectedGroupIds={selectedGroupIds} onRegisterGroup={onRegisterGroup} />
                 </td>
               </tr>
             ) : null}
@@ -90,12 +95,12 @@ function CourseTableBody({
 function CourseDetailPanel({
   course,
   registered,
-  registrations,
+  selectedGroupIds,
   onRegisterGroup
 }: {
   course: Course;
   registered: boolean;
-  registrations: readonly RegistrationRecord[];
+  selectedGroupIds: ReadonlySet<GroupId>;
   onRegisterGroup: (nlmhId: GroupId, monHocId: CourseId) => void;
 }) {
   return (
@@ -106,20 +111,25 @@ function CourseDetailPanel({
       <table className="w-full border-collapse text-left text-xs">
         <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
           <tr>
-            <th className="px-2 py-1.5">Nhóm lớp</th><th className="px-2 py-1.5">DK / Sĩ số</th>
-            <th className="px-2 py-1.5">Ngôn ngữ</th><th className="px-2 py-1.5">Nhóm LT</th>
-            <th className="px-2 py-1.5">Giảng viên</th><th className="px-2 py-1.5">Nhóm BT</th>
-            <th className="px-2 py-1.5">GV BT/TN</th><th className="px-2 py-1.5">Sĩ số LT</th><th className="px-2 py-1.5">#</th>
+            <th className="px-2 py-1.5">Nhóm lớp</th>
+            <th className="px-2 py-1.5">DK / Sĩ số</th>
+            <th className="px-2 py-1.5">Ngôn ngữ</th>
+            <th className="px-2 py-1.5">Nhóm LT</th>
+            <th className="px-2 py-1.5">Giảng viên</th>
+            <th className="px-2 py-1.5">Nhóm BT</th>
+            <th className="px-2 py-1.5">GV BT/TN</th>
+            <th className="px-2 py-1.5">Sĩ số LT</th>
+            <th className="px-2 py-1.5">#</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {course.classGroups.map(grp => (
             <GroupRow
               key={grp.nlmhId}
-              course={course}
+              courseId={course.monHocId}
               group={grp}
               registered={registered}
-              registrations={registrations}
+              isSelected={selectedGroupIds.has(grp.nlmhId)}
               onRegisterGroup={onRegisterGroup}
             />
           ))}
@@ -129,29 +139,58 @@ function CourseDetailPanel({
   );
 }
 
+function GroupActionCell({
+  isSelected,
+  registered,
+  isFull,
+  onRegister
+}: {
+  isSelected: boolean;
+  registered: boolean;
+  isFull: boolean;
+  onRegister: () => void;
+}) {
+  if (isSelected) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+        <IconCheck className="size-3" /> Đã chọn
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="cursor-pointer rounded bg-blue-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40"
+      disabled={registered || isFull}
+      onClick={onRegister}
+    >
+      {isFull ? 'Đầy' : 'Chọn'}
+    </button>
+  );
+}
+
 function GroupRow({
-  course,
+  courseId,
   group,
   registered,
-  registrations,
+  isSelected,
   onRegisterGroup
 }: {
-  course: Course;
+  courseId: CourseId;
   group: ClassGroup;
   registered: boolean;
-  registrations: readonly RegistrationRecord[];
+  isSelected: boolean;
   onRegisterGroup: (nlmhId: GroupId, monHocId: CourseId) => void;
 }) {
-  const effCount = getEffectiveRegisteredCount(group, registrations);
+  const count = group.daDangKy ?? 0;
   const maxCount = group.siSoToiDa ?? '?';
-  const isFull = group.siSoToiDa !== null && effCount >= group.siSoToiDa;
-  const isSelectedGroup = registrations.some(r => r.nlmhId === group.nlmhId);
+  const isFull = group.siSoToiDa !== null && count >= group.siSoToiDa;
 
   return (
     <>
       <tr className="bg-white">
         <td className="px-2 py-1.5 font-semibold">{group.nhomLop}</td>
-        <td className={`px-2 py-1.5 font-semibold ${isFull ? 'text-red-600' : 'text-emerald-600'}`}>{effCount}/{maxCount}</td>
+        <td className={`px-2 py-1.5 font-semibold ${isFull ? 'text-red-600' : 'text-emerald-600'}`}>{count}/{maxCount}</td>
         <td className="px-2 py-1.5">{group.ngonNgu}</td>
         <td className="px-2 py-1.5">{group.nhomLT}</td>
         <td className="px-2 py-1.5">{group.giangVien}</td>
@@ -159,20 +198,12 @@ function GroupRow({
         <td className="px-2 py-1.5">{group.giangVienBTTN}</td>
         <td className="px-2 py-1.5">{group.siSoLT}</td>
         <td className="px-2 py-1.5">
-          {isSelectedGroup ? (
-            <span className="rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-              <i className="fa fa-check" /> Đã chọn
-            </span>
-          ) : (
-            <button
-              type="button"
-              className="cursor-pointer rounded bg-blue-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40"
-              disabled={registered || isFull}
-              onClick={() => onRegisterGroup(group.nlmhId, course.monHocId)}
-            >
-              {isFull ? 'Đầy' : 'Chọn'}
-            </button>
-          )}
+          <GroupActionCell
+            isSelected={isSelected}
+            registered={registered}
+            isFull={isFull}
+            onRegister={() => onRegisterGroup(group.nlmhId, courseId)}
+          />
         </td>
       </tr>
       <tr className="bg-slate-50/70">
@@ -181,8 +212,12 @@ function GroupRow({
           <table className="w-full border-collapse text-left text-[11px] text-slate-600">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-1">Thứ</th><th className="py-1">Tiết</th><th className="py-1">Phòng</th>
-                <th className="py-1">CS</th><th className="py-1">BT/TN</th><th className="py-1">Tuần học</th>
+                <th className="py-1">Thứ</th>
+                <th className="py-1">Tiết</th>
+                <th className="py-1">Phòng</th>
+                <th className="py-1">CS</th>
+                <th className="py-1">BT/TN</th>
+                <th className="py-1">Tuần học</th>
               </tr>
             </thead>
             <tbody><ScheduleRows schedules={group.schedules} /></tbody>

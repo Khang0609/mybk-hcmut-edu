@@ -1,10 +1,21 @@
+import type { ComponentType, SVGProps } from 'react';
 import type { StudentSession } from '../../../shared/types.ts';
+import {
+  IconCalendar,
+  IconCreditCard,
+  IconEdit,
+  IconFileText,
+  IconGraduationCap,
+  IconIdCard,
+  IconLogOut,
+  IconUserCircle
+} from '../../core/Icons.tsx';
 import type { AppRoute } from '../../core/router.ts';
 import { MAX_CREDITS } from '../dkmh/dkmhStore.ts';
 
 interface PortalServiceItem {
   id: Exclude<AppRoute, 'login' | 'home'>;
-  icon: string;
+  Icon: ComponentType<SVGProps<SVGSVGElement>>;
   title: string;
   badge: string;
   badgeCls: string;
@@ -14,7 +25,7 @@ interface PortalServiceItem {
 const PORTAL_SERVICES: PortalServiceItem[] = [
   {
     id: 'dkmh',
-    icon: 'fa-edit',
+    Icon: IconEdit,
     title: 'Đăng ký môn học',
     badge: 'Đang mở HK262_D2',
     badgeCls: 'bg-emerald-100 text-emerald-700',
@@ -22,7 +33,7 @@ const PORTAL_SERVICES: PortalServiceItem[] = [
   },
   {
     id: 'profile',
-    icon: 'fa-id-card-o',
+    Icon: IconIdCard,
     title: 'Thông tin sinh viên',
     badge: 'Hồ sơ & BHYT',
     badgeCls: 'bg-blue-50 text-blue-700',
@@ -30,7 +41,7 @@ const PORTAL_SERVICES: PortalServiceItem[] = [
   },
   {
     id: 'schedule',
-    icon: 'fa-calendar',
+    Icon: IconCalendar,
     title: 'Thời khóa biểu & Lịch thi',
     badge: 'HK262',
     badgeCls: 'bg-blue-50 text-blue-700',
@@ -38,7 +49,7 @@ const PORTAL_SERVICES: PortalServiceItem[] = [
   },
   {
     id: 'grades',
-    icon: 'fa-graduation-cap',
+    Icon: IconGraduationCap,
     title: 'Kết quả học tập & CTĐT',
     badge: 'GPA & CTĐT',
     badgeCls: 'bg-blue-50 text-blue-700',
@@ -46,7 +57,7 @@ const PORTAL_SERVICES: PortalServiceItem[] = [
   },
   {
     id: 'tuition',
-    icon: 'fa-credit-card',
+    Icon: IconCreditCard,
     title: 'Học phí & BKPay',
     badge: 'Công nợ HK262',
     badgeCls: 'bg-blue-50 text-blue-700',
@@ -54,7 +65,7 @@ const PORTAL_SERVICES: PortalServiceItem[] = [
   },
   {
     id: 'services',
-    icon: 'fa-file-text-o',
+    Icon: IconFileText,
     title: 'Dịch vụ sinh viên',
     badge: 'Trực tuyến',
     badgeCls: 'bg-blue-50 text-blue-700',
@@ -77,7 +88,7 @@ export function HomePage({ session, regCount, totalCredits, onLogout, onNavigate
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
         <HeroBanner session={session} regCount={regCount} totalCredits={totalCredits} />
         <section>
-          <h2 className="mb-3.5 text-sm font-semibold uppercase tracking-wide text-slate-500">Phân hệ sinh viên</h2>
+          <h2 className="mb-3.5 text-sm font-semibold tracking-wide text-slate-500 uppercase">Phân hệ sinh viên</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {PORTAL_SERVICES.map(s => (
               <button
@@ -87,8 +98,8 @@ export function HomePage({ session, regCount, totalCredits, onLogout, onNavigate
                 onClick={() => onNavigate(s.id)}
               >
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-700 transition group-hover:bg-blue-700 group-hover:text-white">
-                    <i className={`fa ${s.icon}`} />
+                  <span className="flex size-10 items-center justify-center rounded-lg bg-blue-50 text-blue-700 transition group-hover:bg-blue-700 group-hover:text-white">
+                    <s.Icon className="size-5" />
                   </span>
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${s.badgeCls}`}>{s.badge}</span>
                 </div>
@@ -108,21 +119,21 @@ function HomeTopbar({ session, onLogout }: { session: StudentSession; onLogout: 
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-2.5 font-bold text-slate-900">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-700 text-xs font-bold text-white">BK</span>
+          <span className="flex size-8 items-center justify-center rounded-lg bg-blue-700 text-xs font-bold text-white">BK</span>
           <span>MyBK Portal</span>
         </div>
         <div className="flex items-center gap-3">
           <span className="hidden items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 sm:inline-flex">
-            <i className="fa fa-user-circle text-blue-700" />
+            <IconUserCircle className="size-3.5 text-blue-700" />
             <span>{session.fullName}</span>
             <span className="text-slate-500">({session.studentId})</span>
           </span>
           <button
             type="button"
-            className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
             onClick={onLogout}
           >
-            <i className="fa fa-sign-out" /> Thoát
+            <IconLogOut className="size-3.5" /> Thoát
           </button>
         </div>
       </div>
@@ -132,7 +143,7 @@ function HomeTopbar({ session, onLogout }: { session: StudentSession; onLogout: 
 
 function HeroBanner({ session, regCount, totalCredits }: { session: StudentSession; regCount: number; totalCredits: number }) {
   return (
-    <section className="flex flex-col justify-between gap-4 rounded-2xl bg-gradient-to-r from-blue-800 to-blue-600 p-6 text-white shadow-md sm:flex-row sm:items-center">
+    <section className="flex flex-col justify-between gap-4 rounded-2xl bg-linear-to-r from-blue-800 to-blue-600 p-6 text-white shadow-md sm:flex-row sm:items-center">
       <div>
         <h1 className="text-xl font-bold sm:text-2xl">Xin chào, {session.fullName}</h1>
         <p className="mt-1 text-sm text-blue-100">{session.faculty} • {session.program}</p>

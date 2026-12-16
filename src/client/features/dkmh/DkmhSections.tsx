@@ -1,5 +1,6 @@
-import type { Course, RegistrationRecord } from '../../../shared/types.ts';
-import type { GroupLookupEntry } from './schedule.ts';
+import type { GroupLookupEntry } from '../../../shared/schedule.ts';
+import type { Course, CourseId, GroupId, RegistrationRecord } from '../../../shared/types.ts';
+import { IconCalendar, IconEdit, IconFileText, IconList } from '../../core/Icons.tsx';
 import { getTotalCredits } from './dkmhStore.ts';
 
 export type DkmhSectionId = 'semesters' | 'summary' | 'workspace';
@@ -8,7 +9,9 @@ export function SemesterSection({ onSelectSemester }: { onSelectSemester: () => 
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
       <div className="bg-blue-700 px-4 py-3 text-white">
-        <h3 className="text-sm font-semibold"><i className="fa fa-calendar mr-1.5" /> DANH SÁCH ĐỢT ĐĂNG KÝ MÔN HỌC</h3>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+          <IconCalendar className="size-4" /> DANH SÁCH ĐỢT ĐĂNG KÝ MÔN HỌC
+        </h3>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
@@ -23,16 +26,16 @@ export function SemesterSection({ onSelectSemester }: { onSelectSemester: () => 
           </thead>
           <tbody className="divide-y divide-slate-100">
             <tr className="cursor-pointer transition hover:bg-blue-50/60" onClick={onSelectSemester}>
-              <td className="px-3 py-3">1</td>
-              <td className="px-3 py-3">
+              <td className="p-3">1</td>
+              <td className="p-3">
                 <span className="rounded bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">HK262_D2</span>
               </td>
-              <td className="px-3 py-3 font-medium text-slate-900">
+              <td className="p-3 font-medium text-slate-900">
                 (HK262_D2) Đăng ký bổ sung - Hiệu chỉnh môn học học kỳ 2/2025-2026
               </td>
-              <td className="px-3 py-3 text-slate-600">Dữ liệu snapshot ngày 14/12/2026</td>
-              <td className="px-3 py-3">
-                <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">Đang mở (Offline)</span>
+              <td className="p-3 text-slate-600">Dữ liệu snapshot ngày 14/12/2026</td>
+              <td className="p-3">
+                <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">Đang mở (SQLite)</span>
               </td>
             </tr>
           </tbody>
@@ -51,18 +54,20 @@ export function SummarySection({
   onShowWorkspace
 }: {
   registrations: readonly RegistrationRecord[];
-  groupById: ReadonlyMap<number, GroupLookupEntry>;
-  courseById: ReadonlyMap<number, Course>;
+  groupById: ReadonlyMap<GroupId, GroupLookupEntry>;
+  courseById: ReadonlyMap<CourseId, Course>;
   confirmed: boolean;
   onShowSemesters: () => void;
   onShowWorkspace: () => void;
 }) {
-  const totalCredits = getTotalCredits(registrations, courseById as ReadonlyMap<Course['monHocId'], Course>);
+  const totalCredits = getTotalCredits(registrations, courseById);
 
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
       <div className="bg-blue-700 px-4 py-3 text-white">
-        <h3 className="text-sm font-semibold"><i className="fa fa-list-alt mr-1.5" /> BẢNG ĐĂNG KÝ MÔN HỌC</h3>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+          <IconFileText className="size-4" /> BẢNG ĐĂNG KÝ MÔN HỌC
+        </h3>
       </div>
       <div className="space-y-4 p-4">
         <div className="overflow-hidden rounded-lg border border-slate-200">
@@ -76,17 +81,17 @@ export function SummarySection({
         <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
-            className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             onClick={onShowSemesters}
           >
-            <i className="fa fa-list mr-1" /> Danh sách đợt ĐK
+            <IconList className="size-3.5" /> Danh sách đợt ĐK
           </button>
           <button
             type="button"
-            className="cursor-pointer rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800"
             onClick={onShowWorkspace}
           >
-            <i className="fa fa-edit mr-1" /> ĐĂNG KÝ / HIỆU CHỈNH
+            <IconEdit className="size-3.5" /> ĐĂNG KÝ / HIỆU CHỈNH
           </button>
         </div>
       </div>
@@ -101,7 +106,7 @@ function SummaryTable({
   totalCredits
 }: {
   registrations: readonly RegistrationRecord[];
-  groupById: ReadonlyMap<number, GroupLookupEntry>;
+  groupById: ReadonlyMap<GroupId, GroupLookupEntry>;
   confirmed: boolean;
   totalCredits: number;
 }) {
@@ -117,8 +122,12 @@ function SummaryTable({
     <table className="w-full border-collapse text-left text-xs sm:text-sm">
       <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
         <tr>
-          <th className="px-2.5 py-2">STT</th><th className="px-2.5 py-2">Mã MH</th><th className="px-2.5 py-2">Tên môn học</th>
-          <th className="px-2.5 py-2">Số TC</th><th className="px-2.5 py-2">Nhóm lớp</th><th className="px-2.5 py-2">Trạng thái</th>
+          <th className="px-2.5 py-2">STT</th>
+          <th className="px-2.5 py-2">Mã MH</th>
+          <th className="px-2.5 py-2">Tên môn học</th>
+          <th className="px-2.5 py-2">Số TC</th>
+          <th className="px-2.5 py-2">Nhóm lớp</th>
+          <th className="px-2.5 py-2">Trạng thái</th>
         </tr>
       </thead>
       <tbody className="divide-y divide-slate-100">

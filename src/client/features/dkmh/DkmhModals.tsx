@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
+import type { GroupLookupEntry } from '../../../shared/schedule.ts';
 import type { ClassGroup, Course, CourseId, GroupId, HistoryEntry, KetquaId, RegistrationRecord } from '../../../shared/types.ts';
-import { getEffectiveRegisteredCount } from './dkmhStore.ts';
-import { parseDay, parsePeriods, type GroupLookupEntry } from './schedule.ts';
+import { IconCalendar, IconHistory, IconSwitch } from '../../core/Icons.tsx';
+import { TimetableGrid } from './TimetableGrid.tsx';
 
 function ModalFrame({ titleIcon, titleText, onClose, children }: {
-  titleIcon: string;
+  titleIcon: ReactNode;
   titleText: string;
   onClose: () => void;
   children: ReactNode;
@@ -13,7 +14,7 @@ function ModalFrame({ titleIcon, titleText, onClose, children }: {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
       <div className="flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
-          <h4 className="text-sm font-semibold text-slate-900"><i className={`fa ${titleIcon} mr-1.5 text-blue-700`} /> {titleText}</h4>
+          <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">{titleIcon} {titleText}</h4>
           <button type="button" className="cursor-pointer text-lg leading-none text-slate-400 hover:text-slate-700" onClick={onClose}>&times;</button>
         </div>
         <div className="overflow-auto p-4">{children}</div>
@@ -45,18 +46,22 @@ export function SwitchGroupModal({
   if (!reg || !course) return null;
 
   return (
-    <ModalFrame titleIcon="fa-exchange" titleText="Đổi nhóm lớp môn học" onClose={onClose}>
+    <ModalFrame titleIcon={<IconSwitch className="size-4 text-blue-700" />} titleText="Đổi nhóm lớp môn học" onClose={onClose}>
       <p className="mb-3 text-sm text-slate-700">Môn học: <strong>{course.maMH} - {course.tenMH}</strong> ({course.soTinChi} TC)</p>
       <table className="w-full border-collapse text-left text-xs">
         <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
           <tr>
-            <th className="px-2.5 py-2">Nhóm lớp</th><th className="px-2.5 py-2">Số SV tối đa</th><th className="px-2.5 py-2">Đã ĐK</th>
-            <th className="px-2.5 py-2">Ngôn ngữ</th><th className="px-2.5 py-2">Lịch học (Thứ / Tiết / Phòng)</th><th className="px-2.5 py-2">Thao tác</th>
+            <th className="px-2.5 py-2">Nhóm lớp</th>
+            <th className="px-2.5 py-2">Số SV tối đa</th>
+            <th className="px-2.5 py-2">Đã ĐK</th>
+            <th className="px-2.5 py-2">Ngôn ngữ</th>
+            <th className="px-2.5 py-2">Lịch học (Thứ / Tiết / Phòng)</th>
+            <th className="px-2.5 py-2">Thao tác</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {course.classGroups.map(grp => (
-            <SwitchGroupRow key={grp.nlmhId} group={grp} reg={reg} registrations={registrations} onSwitch={onSwitch} />
+            <SwitchGroupRow key={grp.nlmhId} group={grp} reg={reg} onSwitch={onSwitch} />
           ))}
         </tbody>
       </table>
@@ -67,18 +72,16 @@ export function SwitchGroupModal({
 function SwitchGroupRow({
   group,
   reg,
-  registrations,
   onSwitch
 }: {
   group: ClassGroup;
   reg: RegistrationRecord;
-  registrations: readonly RegistrationRecord[];
   onSwitch: (ketquaId: KetquaId, nlmhId: GroupId) => void;
 }) {
   const isCurrent = group.nlmhId === reg.nlmhId;
-  const effCount = getEffectiveRegisteredCount(group, registrations);
+  const count = group.daDangKy ?? 0;
   const maxCount = group.siSoToiDa ?? '-';
-  const isFull = group.siSoToiDa !== null && !isCurrent && effCount >= group.siSoToiDa;
+  const isFull = group.siSoToiDa !== null && !isCurrent && count >= group.siSoToiDa;
 
   return (
     <tr className={isCurrent ? 'bg-blue-50/50' : ''}>
@@ -87,7 +90,7 @@ function SwitchGroupRow({
         {isCurrent ? <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">Hiện tại</span> : null}
       </td>
       <td className="px-2.5 py-2">{maxCount}</td>
-      <td className="px-2.5 py-2">{effCount}</td>
+      <td className="px-2.5 py-2">{count}</td>
       <td className="px-2.5 py-2">{group.ngonNgu || '-'}</td>
       <td className="px-2.5 py-2">
         {group.schedules.length === 0 ? (
@@ -118,15 +121,19 @@ function SwitchGroupRow({
 
 export function HistoryModal({ history, onClose }: { history: readonly HistoryEntry[]; onClose: () => void }) {
   return (
-    <ModalFrame titleIcon="fa-history" titleText="Lịch sử đăng ký (Phiên cục bộ)" onClose={onClose}>
+    <ModalFrame titleIcon={<IconHistory className="size-4 text-blue-700" />} titleText="Lịch sử đăng ký (SQLite)" onClose={onClose}>
       {history.length === 0 ? (
         <p className="text-sm text-slate-500">Chưa có thao tác đăng ký nào được ghi nhận.</p>
       ) : (
         <table className="w-full border-collapse text-left text-xs">
           <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
             <tr>
-              <th className="px-2.5 py-2">#</th><th className="px-2.5 py-2">Thời gian</th><th className="px-2.5 py-2">Thao tác</th>
-              <th className="px-2.5 py-2">Mã MH</th><th className="px-2.5 py-2">Nhóm</th><th className="px-2.5 py-2">Chi tiết</th>
+              <th className="px-2.5 py-2">#</th>
+              <th className="px-2.5 py-2">Thời gian</th>
+              <th className="px-2.5 py-2">Thao tác</th>
+              <th className="px-2.5 py-2">Mã MH</th>
+              <th className="px-2.5 py-2">Nhóm</th>
+              <th className="px-2.5 py-2">Chi tiết</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -147,36 +154,6 @@ export function HistoryModal({ history, onClose }: { history: readonly HistoryEn
   );
 }
 
-interface TimetableCell {
-  maMH: string;
-  nhomLop: string;
-  phong: string;
-}
-
-const TIMETABLE_DAYS = [2, 3, 4, 5, 6, 7] as const;
-
-function buildTimetableGrid(
-  registrations: readonly RegistrationRecord[],
-  groupById: ReadonlyMap<GroupId, GroupLookupEntry>
-): Map<string, TimetableCell[]> {
-  const grid = new Map<string, TimetableCell[]>();
-  for (const reg of registrations) {
-    const entry = groupById.get(reg.nlmhId);
-    if (!entry) continue;
-    for (const s of entry.group.schedules) {
-      const day = parseDay(s.thu);
-      if (!day || !TIMETABLE_DAYS.includes(day as (typeof TIMETABLE_DAYS)[number])) continue;
-      for (const p of parsePeriods(s.tiet)) {
-        const key = `${p}:${day}`;
-        const list = grid.get(key) ?? [];
-        list.push({ maMH: entry.course.maMH, nhomLop: entry.group.nhomLop, phong: s.phong });
-        grid.set(key, list);
-      }
-    }
-  }
-  return grid;
-}
-
 export function TimetableModal({
   registrations,
   groupById,
@@ -186,45 +163,9 @@ export function TimetableModal({
   groupById: ReadonlyMap<GroupId, GroupLookupEntry>;
   onClose: () => void;
 }) {
-  const grid = buildTimetableGrid(registrations, groupById);
   return (
-    <ModalFrame titleIcon="fa-calendar" titleText="Thời khóa biểu dự kiến (HK262_D2)" onClose={onClose}>
-      <table className="w-full border-collapse text-left text-xs">
-        <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
-          <tr>
-            <th className="w-16 border border-slate-200 px-2 py-2">Tiết</th>
-            <th className="border border-slate-200 px-2 py-2">Thứ 2</th>
-            <th className="border border-slate-200 px-2 py-2">Thứ 3</th>
-            <th className="border border-slate-200 px-2 py-2">Thứ 4</th>
-            <th className="border border-slate-200 px-2 py-2">Thứ 5</th>
-            <th className="border border-slate-200 px-2 py-2">Thứ 6</th>
-            <th className="border border-slate-200 px-2 py-2">Thứ 7</th>
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: 16 }, (_, idx) => {
-            const period = idx + 1;
-            return (
-              <tr key={period}>
-                <td className="border border-slate-200 bg-slate-50 px-2 py-1.5 font-semibold">Tiết {period}</td>
-                {TIMETABLE_DAYS.map(day => {
-                  const items = grid.get(`${period}:${day}`) ?? [];
-                  return (
-                    <td key={day} className="border border-slate-200 p-1 align-top">
-                      {items.map((it, i) => (
-                        <div key={i} className="mb-1 rounded bg-blue-50 px-1.5 py-1 text-[11px] text-blue-900 last:mb-0">
-                          <strong>{it.maMH}</strong> ({it.nhomLop})<br />
-                          <span className="text-slate-500">{it.phong}</span>
-                        </div>
-                      ))}
-                    </td>
-                  );
-                })}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <ModalFrame titleIcon={<IconCalendar className="size-4 text-blue-700" />} titleText="Thời khóa biểu dự kiến (HK262_D2)" onClose={onClose}>
+      <TimetableGrid registrations={registrations} groupById={groupById} />
     </ModalFrame>
   );
 }

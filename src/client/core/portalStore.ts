@@ -1,6 +1,5 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type {
-  ApiResponse,
   ExamScheduleDto,
   GradesOverviewDto,
   ServiceRequestDto,
@@ -8,82 +7,142 @@ import type {
   StudentProfileData,
   TuitionRecordDto
 } from '../../shared/types.ts';
+import {
+  deleteServiceRequest,
+  fetchExamSchedule,
+  fetchGradesOverview,
+  fetchProfile,
+  fetchServiceRequests,
+  fetchTuitionInvoices,
+  patchProfileContact,
+  postServiceRequest,
+  type ApiResult
+} from './apiClient.ts';
 
-export interface PortalDataState {
+export interface PortalSlices {
   profile: StudentProfileData | null;
   exams: ExamScheduleDto[] | null;
   grades: GradesOverviewDto | null;
   invoices: TuitionRecordDto[] | null;
   requests: ServiceRequestDto[] | null;
-  loadedFor: StudentId | null;
-  loading: boolean;
 }
 
-let state: PortalDataState = {
-  profile: null,
-  exams: null,
-  grades: null,
-  invoices: null,
-  requests: null,
-  loadedFor: null,
-  loading: false
-};
+type SliceKey = keyof PortalSlices;
 
+interface SliceMeta {
+  loading: boolean;
+  loadedFor: StudentId | null;
+  error: string | null;
+}
+
+export interface PortalStoreState extends PortalSlices {
+  meta: Record<SliceKey, SliceMeta>;
+}
+
+const emptyMeta = (): SliceMeta => ({ loading: false, loadedFor: null, error: null });
+
+function createInitialState(): PortalStoreState {
+  return {
+    profile: null,
+    exams: null,
+    grades: null,
+    invoices: null,
+    requests: null,
+    meta: {
+      profile: emptyMeta(),
+      exams: emptyMeta(),
+      grades: emptyMeta(),
+      invoices: emptyMeta(),
+      requests: emptyMeta()
+    }
+  };
+}
+
+let state: PortalStoreState = createInitialState();
 const listeners = new Set<() => void>();
+const activeControllers = new Map<SliceKey, AbortController>();
 
-function emit(patch: Partial<PortalDataState>): void {
-  state = { ...state, ...patch };
+function emit(next: PortalStoreState): void {
+  state = next;
   for (const l of listeners) l();
 }
 
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  const body = (await res.json()) as ApiResponse<T>;
-  if (!res.ok || !body.ok) {
-    throw new Error(body.ok ? `HTTP ${res.status}` : body.message);
-  }
-  return body.data;
-}
-
-let inFlightFor: StudentId | null = null;
-
-export function ensurePortalDataLoaded(studentId: StudentId): void {
-  if (state.loadedFor === studentId || inFlightFor === studentId) return;
-  inFlightFor = studentId;
-  emit({ loading: true });
-  Promise.all([
-    fetchJson<StudentProfileData>(`/api/profile/${studentId}`),
-    fetchJson<{ exams: ExamScheduleDto[] }>(`/api/schedule/${studentId}`),
-    fetchJson<GradesOverviewDto>(`/api/grades/${studentId}`),
-    fetchJson<{ invoices: TuitionRecordDto[] }>(`/api/tuition/${studentId}`),
-    fetchJson<{ requests: ServiceRequestDto[] }>(`/api/services/${studentId}`)
-  ])
-    .then(([profile, sched, grades, tuition, svc]) => {
-      emit({
-        profile,
-        exams: sched.exams,
-        grades,
-        invoices: tuition.invoices,
-        requests: svc.requests,
-        loadedFor: studentId,
-        loading: false
-      });
-    })
-    .catch(() => {
-      emit({ loading: false });
-    })
-    .finally(() => {
-      inFlightFor = null;
-    });
-}
-
-export async function updateStudentContact(studentId: StudentId, personalEmail: string, phone: string): Promise<void> {
-  const updated = await fetchJson<StudentProfileData>(`/api/profile/${studentId}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ personalEmail, phone })
+function patchSlice<K extends SliceKey>(key: K, data: PortalSlices[K], metaPatch: Partial<SliceMeta>): void {
+  emit({
+    ...state,
+    [key]: data,
+    meta: {
+      ...state.meta,
+      [key]: { ...state.meta[key], ...metaPatch }
+    }
   });
-  emit({ profile: updated });
+}
+
+function patchMeta(key: SliceKey, metaPatch: Partial<SliceMeta>): void {
+  emit({
+    ...state,
+    meta: {
+      ...state.meta,
+      [key]: { ...state.meta[key], ...metaPatch }
+    }
+  });
+}
+
+async function fetchSliceData(key: SliceKey, studentId: StudentId, signal: AbortSignal): Promise<ApiResult<PortalSlices[SliceKey]>> {
+  if (key === 'profile') return fetchProfile(studentId, signal);
+  if (key === 'exams') {
+    const res = await fetchExamSchedule(studentId, signal);
+    return res.ok ? { ok: true, data: res.data.exams } : res;
+  }
+  if (key === 'grades') return fetchGradesOverview(studentId, signal);
+  if (key === 'invoices') {
+    const res = await fetchTuitionInvoices(studentId, signal);
+    return res.ok ? { ok: true, data: res.data.invoices } : res;
+  }
+  const res = await fetchServiceRequests(studentId, signal);
+  return res.ok ? { ok: true, data: res.data.requests } : res;
+}
+
+async function loadSlice(key: SliceKey, studentId: StudentId): Promise<void> {
+  const currentMeta = state.meta[key];
+  if (currentMeta.loadedFor === studentId && currentMeta.error === null) return;
+
+  activeControllers.get(key)?.abort();
+  const controller = new AbortController();
+  activeControllers.set(key, controller);
+
+  if (currentMeta.loadedFor !== null && currentMeta.loadedFor !== studentId) {
+    patchSlice(key, null, { loading: true, error: null, loadedFor: null });
+  } else {
+    patchMeta(key, { loading: true, error: null });
+  }
+
+  const res = await fetchSliceData(key, studentId, controller.signal);
+  if (controller.signal.aborted) return;
+
+  if (res.ok) {
+    patchSlice(key, res.data, { loading: false, loadedFor: studentId, error: null });
+  } else {
+    patchSlice(key, null, { loading: false, loadedFor: studentId, error: res.message });
+  }
+}
+
+export function resetPortalStore(): void {
+  for (const ctrl of activeControllers.values()) ctrl.abort();
+  activeControllers.clear();
+  emit(createInitialState());
+}
+
+export async function updateStudentContact(
+  studentId: StudentId,
+  personalEmail: string,
+  phone: string
+): Promise<ApiResult<StudentProfileData>> {
+  const res = await patchProfileContact(studentId, personalEmail, phone);
+  if (res.ok) {
+    patchSlice('profile', res.data, { loadedFor: studentId, error: null });
+  }
+  return res;
 }
 
 export async function submitServiceRequest(
@@ -91,28 +150,45 @@ export async function submitServiceRequest(
   serviceType: string,
   semester: string,
   note: string
-): Promise<void> {
-  const created = await fetchJson<ServiceRequestDto>(`/api/services/${studentId}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ serviceType, semester, note })
-  });
-  emit({ requests: [created, ...(state.requests ?? [])] });
+): Promise<ApiResult<ServiceRequestDto>> {
+  const res = await postServiceRequest(studentId, serviceType, semester, note);
+  if (res.ok) {
+    patchSlice('requests', [res.data, ...(state.requests ?? [])], { loadedFor: studentId, error: null });
+  }
+  return res;
 }
 
-export async function removeServiceRequest(studentId: StudentId, requestId: number): Promise<void> {
-  await fetchJson<{ requestId: number }>(`/api/services/${studentId}/${requestId}`, { method: 'DELETE' });
-  emit({ requests: (state.requests ?? []).filter(r => r.requestId !== requestId) });
+export async function removeServiceRequest(
+  studentId: StudentId,
+  requestId: number
+): Promise<ApiResult<{ requestId: number }>> {
+  const res = await deleteServiceRequest(studentId, requestId);
+  if (res.ok) {
+    patchSlice('requests', (state.requests ?? []).filter(r => r.requestId !== requestId), { loadedFor: studentId });
+  }
+  return res;
 }
 
-export function usePortalData(studentId: StudentId): PortalDataState {
-  ensurePortalDataLoaded(studentId);
-  return useSyncExternalStore(
-    l => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => state,
-    () => state
-  );
+function subscribePortal(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function usePortalSlice<K extends SliceKey>(
+  key: K,
+  studentId: StudentId
+): { data: PortalSlices[K]; loading: boolean; error: string | null } {
+  const snap = useSyncExternalStore(subscribePortal, () => state, () => state);
+  const sliceMeta = snap.meta[key];
+  const stale = sliceMeta.loadedFor !== studentId;
+
+  useEffect(() => {
+    void loadSlice(key, studentId);
+  }, [key, studentId]);
+
+  return {
+    data: stale ? null : snap[key],
+    loading: stale || sliceMeta.loading,
+    error: stale ? null : sliceMeta.error
+  };
 }

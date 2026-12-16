@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import type { ServiceRequestDto, StudentSession } from '../../../shared/types.ts';
+import { IconPlusCircle, IconSend } from '../../core/Icons.tsx';
 import { PortalHeader } from '../../core/PortalHeader.tsx';
-import { removeServiceRequest, submitServiceRequest, usePortalData } from '../../core/portalStore.ts';
+import { removeServiceRequest, submitServiceRequest, usePortalSlice } from '../../core/portalStore.ts';
 import type { AppRoute } from '../../core/router.ts';
 import { notify } from '../../core/toast.ts';
 
@@ -17,7 +18,7 @@ const SERVICE_LABELS: Record<string, string> = {
 };
 
 export function ServicesPage({ session, onNavigate }: { session: StudentSession; onNavigate: (route: AppRoute) => void }) {
-  const { requests } = usePortalData(session.studentId);
+  const { data: requests } = usePortalSlice('requests', session.studentId);
   const [serviceType, setServiceType] = useState('CONFIRMATION_LETTER');
   const [note, setNote] = useState('');
 
@@ -28,22 +29,22 @@ export function ServicesPage({ session, onNavigate }: { session: StudentSession;
       notify('warning', 'Vui lòng nhập lý do hoặc chi tiết yêu cầu.');
       return;
     }
-    try {
-      await submitServiceRequest(session.studentId, serviceType, session.semester, trimmed);
-      setNote('');
-      notify('success', `Đã gửi đơn "${SERVICE_LABELS[serviceType] ?? serviceType}" thành công.`);
-    } catch {
-      notify('error', 'Chưa gửi được đơn. Bạn hãy kiểm tra lại kết nối máy chủ.');
+    const res = await submitServiceRequest(session.studentId, serviceType, session.semester, trimmed);
+    if (!res.ok) {
+      notify('error', res.message);
+      return;
     }
+    setNote('');
+    notify('success', `Đã gửi đơn "${SERVICE_LABELS[serviceType] ?? serviceType}" thành công.`);
   }
 
   async function handleCancel(id: number): Promise<void> {
-    try {
-      await removeServiceRequest(session.studentId, id);
-      notify('success', 'Đã hủy yêu cầu dịch vụ.');
-    } catch {
-      notify('error', 'Không hủy được yêu cầu.');
+    const res = await removeServiceRequest(session.studentId, id);
+    if (!res.ok) {
+      notify('error', res.message);
+      return;
     }
+    notify('success', 'Đã hủy yêu cầu dịch vụ.');
   }
 
   return (
@@ -72,7 +73,9 @@ function RequestForm({
 }) {
   return (
     <section className="h-fit rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-      <h2 className="mb-3.5 text-sm font-semibold text-slate-900"><i className="fa fa-plus-circle mr-1.5 text-blue-700" /> Tạo yêu cầu mới</h2>
+      <h2 className="mb-3.5 flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+        <IconPlusCircle className="size-4 text-blue-700" /> Tạo yêu cầu mới
+      </h2>
       <form className="space-y-3.5" onSubmit={onSubmit}>
         <label className="block text-xs font-medium text-slate-700">
           Loại dịch vụ
@@ -86,8 +89,8 @@ function RequestForm({
           Lý do / Ghi chú
           <textarea rows={4} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" value={note} onChange={e => onNoteChange(e.target.value)} placeholder="VD: Tạm hoãn nghĩa vụ quân sự..." />
         </label>
-        <button type="submit" className="w-full cursor-pointer rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800">
-          <i className="fa fa-paper-plane mr-1.5" /> Gửi yêu cầu
+        <button type="submit" className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800">
+          <IconSend className="size-3.5" /> Gửi yêu cầu
         </button>
       </form>
     </section>
@@ -107,27 +110,30 @@ function RequestListTable({
         <h3 className="text-sm font-semibold text-slate-800">Danh sách hồ sơ ({requests.length})</h3>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+        <table className="w-full min-w-160 border-collapse text-left text-xs">
           <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
             <tr>
-              <th className="whitespace-nowrap px-3 py-2.5">Loại yêu cầu</th><th className="whitespace-nowrap px-3 py-2.5">Học kỳ</th>
-              <th className="px-3 py-2.5">Nội dung</th><th className="whitespace-nowrap px-3 py-2.5">Ngày nộp</th>
-              <th className="whitespace-nowrap px-3 py-2.5">Trạng thái</th><th className="whitespace-nowrap px-3 py-2.5">Thao tác</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">Loại yêu cầu</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">Học kỳ</th>
+              <th className="px-3 py-2.5">Nội dung</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">Ngày nộp</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">Trạng thái</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {requests.map(req => (
               <tr key={req.requestId}>
-                <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-slate-900">{SERVICE_LABELS[req.serviceType] ?? req.serviceType}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 font-mono">{req.semester}</td>
+                <td className="px-3 py-2.5 font-semibold whitespace-nowrap text-slate-900">{SERVICE_LABELS[req.serviceType] ?? req.serviceType}</td>
+                <td className="px-3 py-2.5 font-mono whitespace-nowrap">{req.semester}</td>
                 <td className="px-3 py-2.5 text-slate-600">{req.note}</td>
-                <td className="whitespace-nowrap px-3 py-2.5">{req.createdAt}</td>
-                <td className="whitespace-nowrap px-3 py-2.5">
-                  <span className={`whitespace-nowrap rounded px-2 py-0.5 font-semibold ${req.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
+                <td className="px-3 py-2.5 whitespace-nowrap">{req.createdAt}</td>
+                <td className="px-3 py-2.5 whitespace-nowrap">
+                  <span className={`rounded px-2 py-0.5 font-semibold whitespace-nowrap ${req.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
                     {req.status === 'COMPLETED' ? 'Đã xử lý' : 'Đang tiếp nhận'}
                   </span>
                 </td>
-                <td className="whitespace-nowrap px-3 py-2.5">
+                <td className="px-3 py-2.5 whitespace-nowrap">
                   {req.status === 'SUBMITTED' ? (
                     <button type="button" className="cursor-pointer rounded bg-red-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-700" onClick={() => onCancel(req.requestId)}>
                       Hủy
