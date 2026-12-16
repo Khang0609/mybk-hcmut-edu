@@ -49,14 +49,12 @@ export function CourseSearchPanel({
   }
 
   return (
-    <div id="divDanhSachMH" className="box box-primary">
-      <div className="box-header with-border">
-        <h3 className="box-title"><i className="fa fa-search" /> Chọn môn học đăng ký</h3>
-        <div className="box-tools">
-          <span className="text-muted small">Tìm thấy {filtered.length.toLocaleString('vi-VN')} môn học</span>
-        </div>
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+        <h3 className="text-sm font-semibold text-slate-800"><i className="fa fa-search mr-1.5 text-blue-700" /> Chọn môn học đăng ký</h3>
+        <span className="text-xs text-slate-500">Tìm thấy {filtered.length.toLocaleString('vi-VN')} môn học</span>
       </div>
-      <div className="box-body">
+      <div className="space-y-3 p-3.5">
         <SearchBar
           draftQuery={draftQuery}
           availOnly={availOnly}
@@ -67,7 +65,7 @@ export function CourseSearchPanel({
           onAvailChange={checked => { setAvailOnly(checked); setCurrentPage(1); }}
           onConflictGuardChange={onConflictGuardChange}
         />
-        <div ref={scrollWrapRef} className="course-list-scroll">
+        <div ref={scrollWrapRef} className="max-h-[420px] overflow-auto rounded-lg border border-slate-200">
           <CourseTable courses={filtered.slice(start, start + PAGE_SIZE)} startIndex={start} loading={loading} loadError={loadError} registrations={registrations} expandedIds={expandedIds} onToggle={toggleCourse} onRegisterGroup={onRegisterGroup} />
         </div>
         <PaginationBar currentPage={safePage} totalPages={totalPages} total={filtered.length} onGoToPage={goToPage} />
@@ -96,30 +94,28 @@ function SearchBar({
   onConflictGuardChange: (v: boolean) => void;
 }) {
   return (
-    <div className="search-bar">
-      <div className="input-group">
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
         <input
           type="text"
-          className="form-control"
+          className="min-w-[220px] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
           value={draftQuery}
           onChange={e => onDraftChange(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') onApply(); }}
           placeholder="Nhập Mã môn học hoặc Tên môn học (VD: CO2003, Giải tích...)"
         />
-        <span className="input-group-btn">
-          <button type="button" className="btn btn-primary" onClick={onApply}>
-            <i className="fa fa-search" /> Tìm kiếm
-          </button>
-          <button type="button" className="btn btn-default" onClick={onClear}>
-            <i className="fa fa-times" /> Xóa
-          </button>
-        </span>
+        <button type="button" className="cursor-pointer rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800" onClick={onApply}>
+          <i className="fa fa-search mr-1" /> Tìm kiếm
+        </button>
+        <button type="button" className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50" onClick={onClear}>
+          <i className="fa fa-times mr-1" /> Xóa
+        </button>
       </div>
-      <div className="filter-row">
-        <label className="checkbox-inline">
+      <div className="flex flex-wrap gap-4 text-xs text-slate-600">
+        <label className="flex cursor-pointer items-center gap-1.5">
           <input type="checkbox" checked={availOnly} onChange={e => onAvailChange(e.target.checked)} /> Chỉ hiển thị môn còn nhóm trống chỗ
         </label>
-        <label className="checkbox-inline">
+        <label className="flex cursor-pointer items-center gap-1.5">
           <input type="checkbox" checked={conflictGuard} onChange={e => onConflictGuardChange(e.target.checked)} /> Kiểm tra trùng lịch học khi chọn nhóm
         </label>
       </div>
@@ -139,13 +135,13 @@ function PaginationBar({
   onGoToPage: (page: number) => void;
 }) {
   return (
-    <div className="pagination-bar">
-      <span className="text-muted">Trang {currentPage} / {totalPages} ({total} môn)</span>
-      <div className="pagination-btns">
-        <button type="button" className="btn btn-xs btn-default" disabled={currentPage <= 1} onClick={() => onGoToPage(1)}>Đầu</button>
-        <button type="button" className="btn btn-xs btn-default" disabled={currentPage <= 1} onClick={() => onGoToPage(currentPage - 1)}>Trước</button>
-        <button type="button" className="btn btn-xs btn-default" disabled={currentPage >= totalPages} onClick={() => onGoToPage(currentPage + 1)}>Sau</button>
-        <button type="button" className="btn btn-xs btn-default" disabled={currentPage >= totalPages} onClick={() => onGoToPage(totalPages)}>Cuối</button>
+    <div className="flex items-center justify-between text-xs text-slate-500">
+      <span>Trang {currentPage} / {totalPages} ({total} môn)</span>
+      <div className="flex gap-1.5">
+        <button type="button" className="cursor-pointer rounded border border-slate-300 bg-white px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40" disabled={currentPage <= 1} onClick={() => onGoToPage(1)}>Đầu</button>
+        <button type="button" className="cursor-pointer rounded border border-slate-300 bg-white px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40" disabled={currentPage <= 1} onClick={() => onGoToPage(currentPage - 1)}>Trước</button>
+        <button type="button" className="cursor-pointer rounded border border-slate-300 bg-white px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40" disabled={currentPage >= totalPages} onClick={() => onGoToPage(currentPage + 1)}>Sau</button>
+        <button type="button" className="cursor-pointer rounded border border-slate-300 bg-white px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40" disabled={currentPage >= totalPages} onClick={() => onGoToPage(totalPages)}>Cuối</button>
       </div>
     </div>
   );

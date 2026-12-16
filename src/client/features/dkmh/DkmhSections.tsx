@@ -4,51 +4,42 @@ import { getTotalCredits } from './dkmhStore.ts';
 
 export type DkmhSectionId = 'semesters' | 'summary' | 'workspace';
 
-interface SemesterSectionProps {
-  onSelectSemester: () => void;
-}
-
-export function SemesterSection({ onSelectSemester }: SemesterSectionProps) {
+export function SemesterSection({ onSelectSemester }: { onSelectSemester: () => void }) {
   return (
-    <section id="div-DanhSachHocKy" className="view-section">
-      <div className="box box-primary box-solid">
-        <div className="box-header with-border">
-          <h3 className="box-title"><i className="fa fa-calendar" /> DANH SÁCH ĐỢT ĐĂNG KÝ MÔN HỌC</h3>
-        </div>
-        <div className="box-body no-padding table-wrap">
-          <table className="table table-striped table-hover">
-            <thead>
-              <tr className="active">
-                <th style={{ width: 60 }}>STT</th>
-                <th>Mã học kỳ</th>
-                <th>Tên đợt đăng ký</th>
-                <th>Thời gian</th>
-                <th>Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="pointer" onClick={onSelectSemester}>
-                <td>1</td>
-                <td><span className="label label-primary">HK262_D2</span></td>
-                <td><strong>(HK262_D2) Đăng ký bổ sung - Hiệu chỉnh môn học học kỳ 2/2025-2026</strong></td>
-                <td>Dữ liệu snapshot ngày 14/12/2026</td>
-                <td><span className="label label-success">Đang mở (Offline)</span></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+      <div className="bg-blue-700 px-4 py-3 text-white">
+        <h3 className="text-sm font-semibold"><i className="fa fa-calendar mr-1.5" /> DANH SÁCH ĐỢT ĐĂNG KÝ MÔN HỌC</h3>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+            <tr>
+              <th className="w-14 px-3 py-2.5">STT</th>
+              <th className="px-3 py-2.5">Mã học kỳ</th>
+              <th className="px-3 py-2.5">Tên đợt đăng ký</th>
+              <th className="px-3 py-2.5">Thời gian</th>
+              <th className="px-3 py-2.5">Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            <tr className="cursor-pointer transition hover:bg-blue-50/60" onClick={onSelectSemester}>
+              <td className="px-3 py-3">1</td>
+              <td className="px-3 py-3">
+                <span className="rounded bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">HK262_D2</span>
+              </td>
+              <td className="px-3 py-3 font-medium text-slate-900">
+                (HK262_D2) Đăng ký bổ sung - Hiệu chỉnh môn học học kỳ 2/2025-2026
+              </td>
+              <td className="px-3 py-3 text-slate-600">Dữ liệu snapshot ngày 14/12/2026</td>
+              <td className="px-3 py-3">
+                <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">Đang mở (Offline)</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </section>
   );
-}
-
-interface SummarySectionProps {
-  registrations: readonly RegistrationRecord[];
-  groupById: ReadonlyMap<number, GroupLookupEntry>;
-  courseById: ReadonlyMap<number, Course>;
-  confirmed: boolean;
-  onShowSemesters: () => void;
-  onShowWorkspace: () => void;
 }
 
 export function SummarySection({
@@ -58,32 +49,45 @@ export function SummarySection({
   confirmed,
   onShowSemesters,
   onShowWorkspace
-}: SummarySectionProps) {
+}: {
+  registrations: readonly RegistrationRecord[];
+  groupById: ReadonlyMap<number, GroupLookupEntry>;
+  courseById: ReadonlyMap<number, Course>;
+  confirmed: boolean;
+  onShowSemesters: () => void;
+  onShowWorkspace: () => void;
+}) {
   const totalCredits = getTotalCredits(registrations, courseById as ReadonlyMap<Course['monHocId'], Course>);
 
   return (
-    <section id="div-KetQuaDKView" className="view-section">
-      <div className="box box-primary box-solid">
-        <div className="box-header with-border">
-          <h3 className="box-title"><i className="fa fa-list-alt" /> BẢNG ĐĂNG KÝ MÔN HỌC</h3>
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+      <div className="bg-blue-700 px-4 py-3 text-white">
+        <h3 className="text-sm font-semibold"><i className="fa fa-list-alt mr-1.5" /> BẢNG ĐĂNG KÝ MÔN HỌC</h3>
+      </div>
+      <div className="space-y-4 p-4">
+        <div className="overflow-hidden rounded-lg border border-slate-200">
+          <div className="border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
+            <h4 className="text-sm font-semibold text-slate-800">(HK262_D2) Kết quả đăng ký hiện tại</h4>
+          </div>
+          <div className="overflow-x-auto p-3.5">
+            <SummaryTable registrations={registrations} groupById={groupById} confirmed={confirmed} totalCredits={totalCredits} />
+          </div>
         </div>
-        <div className="box-body">
-          <div className="box box-primary">
-            <div className="box-header with-border">
-              <h4 className="box-title">(HK262_D2) Kết quả đăng ký hiện tại</h4>
-            </div>
-            <div className="box-body" id="ketQuaViewTableWrap">
-              <SummaryTable registrations={registrations} groupById={groupById} confirmed={confirmed} totalCredits={totalCredits} />
-            </div>
-          </div>
-          <div className="view-actions">
-            <button type="button" className="btn btn-default" onClick={onShowSemesters}>
-              <i className="fa fa-home" /> TRANG CHÍNH
-            </button>
-            <button type="button" className="btn btn-primary" onClick={onShowWorkspace}>
-              <i className="fa fa-edit" /> ĐĂNG KÝ / HIỆU CHỈNH
-            </button>
-          </div>
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            onClick={onShowSemesters}
+          >
+            <i className="fa fa-home mr-1" /> TRANG CHÍNH
+          </button>
+          <button
+            type="button"
+            className="cursor-pointer rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800"
+            onClick={onShowWorkspace}
+          >
+            <i className="fa fa-edit mr-1" /> ĐĂNG KÝ / HIỆU CHỈNH
+          </button>
         </div>
       </div>
     </section>
@@ -103,32 +107,33 @@ function SummaryTable({
 }) {
   if (registrations.length === 0) {
     return (
-      <p className="text-muted">
+      <p className="text-sm text-slate-500">
         Bạn chưa đăng ký môn học nào cho học kỳ HK262_D2. Nhấn <strong>ĐĂNG KÝ / HIỆU CHỈNH</strong> để bắt đầu.
       </p>
     );
   }
 
   return (
-    <table className="table table-bordered table-condensed">
-      <thead>
-        <tr className="active">
-          <th>STT</th><th>Mã MH</th><th>Tên môn học</th><th>Số TC</th><th>Nhóm lớp</th><th>Trạng thái</th>
+    <table className="w-full border-collapse text-left text-xs sm:text-sm">
+      <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+        <tr>
+          <th className="px-2.5 py-2">STT</th><th className="px-2.5 py-2">Mã MH</th><th className="px-2.5 py-2">Tên môn học</th>
+          <th className="px-2.5 py-2">Số TC</th><th className="px-2.5 py-2">Nhóm lớp</th><th className="px-2.5 py-2">Trạng thái</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody className="divide-y divide-slate-100">
         {registrations.map((r, idx) => {
           const entry = groupById.get(r.nlmhId);
           if (!entry) return null;
           return (
             <tr key={r.ketquaId}>
-              <td>{idx + 1}</td>
-              <td><strong>{entry.course.maMH}</strong></td>
-              <td>{entry.course.tenMH}</td>
-              <td>{entry.course.soTinChi}</td>
-              <td>{entry.group.nhomLop}</td>
-              <td>
-                <span className={`label ${confirmed ? 'label-success' : 'label-warning'}`}>
+              <td className="px-2.5 py-2">{idx + 1}</td>
+              <td className="px-2.5 py-2 font-semibold">{entry.course.maMH}</td>
+              <td className="px-2.5 py-2">{entry.course.tenMH}</td>
+              <td className="px-2.5 py-2">{entry.course.soTinChi}</td>
+              <td className="px-2.5 py-2">{entry.group.nhomLop}</td>
+              <td className="px-2.5 py-2">
+                <span className={`rounded px-2 py-0.5 text-xs font-semibold ${confirmed ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
                   {confirmed ? 'Đã xác nhận' : 'Chưa xác nhận'}
                 </span>
               </td>
@@ -136,10 +141,10 @@ function SummaryTable({
           );
         })}
       </tbody>
-      <tfoot>
-        <tr className="active">
-          <td colSpan={3}><strong>Tổng tín chỉ</strong></td>
-          <td colSpan={3}><strong>{totalCredits} TC</strong></td>
+      <tfoot className="border-t border-slate-200 bg-slate-50 font-semibold">
+        <tr>
+          <td colSpan={3} className="px-2.5 py-2">Tổng tín chỉ</td>
+          <td colSpan={3} className="px-2.5 py-2">{totalCredits} TC</td>
         </tr>
       </tfoot>
     </table>

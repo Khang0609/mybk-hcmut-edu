@@ -86,9 +86,9 @@ export function DkmhPage({ session, datasetMeta, loading, loadError, onNavigate 
 
   return (
     <>
-      <div className="wrapper">
+      <div className="min-h-screen bg-slate-100">
         <DkmhHeader session={session} onHome={() => onNavigate('home')} onReset={handleReset} />
-        <section id="content" className="content">
+        <section className="mx-auto max-w-7xl p-4 sm:p-5">
           {section === 'semesters' ? <SemesterSection onSelectSemester={() => setSection('summary')} /> : null}
           {section === 'summary' ? (
             <SummarySection registrations={snapshot.registrations} groupById={snapshot.groupById} courseById={snapshot.courseById} confirmed={snapshot.confirmed} onShowSemesters={() => setSection('semesters')} onShowWorkspace={() => setSection('workspace')} />
@@ -128,31 +128,21 @@ function DkmhWorkspace({
 }) {
   const snapshot = useDkmhSnapshot();
   return (
-    <div id="div-DangKyMonHoc" className="box box-primary box-solid view-section">
-      <div className="box-header with-border">
-        <h3 className="box-title">
-          <span className="text-lime"><i className="fa fa-hand-o-right" /></span>{' '}
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-blue-700 px-4 py-3 text-white">
+        <h3 className="text-sm font-semibold">
+          <i className="fa fa-hand-o-right mr-1.5 text-lime-300" />
           (HK262_D2) Đăng ký bổ sung - Hiệu chỉnh môn học học kỳ 2/2025-2026
         </h3>
-        <div className="box-tools">
-          <button type="button" className="btn btn-xs btn-default" onClick={onBackToSummary}>
-            <i className="fa fa-arrow-left" /> Quay lại bảng kết quả
-          </button>
-        </div>
+        <button type="button" className="cursor-pointer rounded bg-white/15 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/25" onClick={onBackToSummary}>
+          <i className="fa fa-arrow-left mr-1" /> Quay lại bảng kết quả
+        </button>
       </div>
-      <div className="box-body">
-        <div className="dkmh-grid">
-          <DkmhLeftSidebar
-            totalCourses={datasetMeta?.totalCourses ?? null}
-            totalGroups={datasetMeta?.totalGroups ?? null}
-            onOpenTimetable={() => onOpenModal({ type: 'timetable' })}
-            onOpenHistory={() => onOpenModal({ type: 'history' })}
-            onConfirm={onConfirm}
-          />
-          <div className="dkmh-right">
-            <CourseSearchPanel courses={snapshot.dataset?.courses ?? []} registrations={snapshot.registrations} loading={loading} loadError={loadError} conflictGuard={conflictGuard} onConflictGuardChange={onConflictGuardChange} onRegisterGroup={onRegister} />
-            <RegistrationSlip registrations={snapshot.registrations} groupById={snapshot.groupById} courseById={snapshot.courseById} confirmed={snapshot.confirmed} onOpenSwitch={ketquaId => onOpenModal({ type: 'switch', ketquaId })} onCancel={onCancel} />
-          </div>
+      <div className="grid grid-cols-1 gap-4 bg-slate-50 p-4 lg:grid-cols-[260px_1fr]">
+        <DkmhLeftSidebar totalCourses={datasetMeta?.totalCourses ?? null} totalGroups={datasetMeta?.totalGroups ?? null} onOpenTimetable={() => onOpenModal({ type: 'timetable' })} onOpenHistory={() => onOpenModal({ type: 'history' })} onConfirm={onConfirm} />
+        <div className="min-w-0 space-y-4">
+          <CourseSearchPanel courses={snapshot.dataset?.courses ?? []} registrations={snapshot.registrations} loading={loading} loadError={loadError} conflictGuard={conflictGuard} onConflictGuardChange={onConflictGuardChange} onRegisterGroup={onRegister} />
+          <RegistrationSlip registrations={snapshot.registrations} groupById={snapshot.groupById} courseById={snapshot.courseById} confirmed={snapshot.confirmed} onOpenSwitch={ketquaId => onOpenModal({ type: 'switch', ketquaId })} onCancel={onCancel} />
         </div>
       </div>
     </div>
@@ -170,15 +160,7 @@ function DkmhActiveModal({
 }) {
   const snapshot = useDkmhSnapshot();
   if (modal.type === 'switch') {
-    return (
-      <SwitchGroupModal
-        ketquaId={modal.ketquaId}
-        registrations={snapshot.registrations}
-        courseById={snapshot.courseById}
-        onSwitch={onSwitch}
-        onClose={onClose}
-      />
-    );
+    return <SwitchGroupModal ketquaId={modal.ketquaId} registrations={snapshot.registrations} courseById={snapshot.courseById} onSwitch={onSwitch} onClose={onClose} />;
   }
   if (modal.type === 'history') return <HistoryModal history={snapshot.history} onClose={onClose} />;
   if (modal.type === 'timetable') {
@@ -187,37 +169,28 @@ function DkmhActiveModal({
   return null;
 }
 
-function DkmhHeader({
-  session,
-  onHome,
-  onReset
-}: {
-  session: StudentSession;
-  onHome: () => void;
-  onReset: () => void;
-}) {
+function DkmhHeader({ session, onHome, onReset }: { session: StudentSession; onHome: () => void; onReset: () => void }) {
   return (
-    <header className="main-header">
-      <a href="#/home" className="logo" onClick={e => { e.preventDefault(); onHome(); }}>
-        <span className="logo-mini"><b>BK</b></span>
-        <span className="logo-lg"><b>MyBK</b> DKMH</span>
-      </a>
-      <nav className="navbar">
-        <div className="navbar-left">
-          <span className="portal-badge"><i className="fa fa-graduation-cap" /> Cổng Đăng Ký Môn Học (HK262_D2)</span>
-        </div>
-        <div className="navbar-right">
-          <span className="student-info">
-            <i className="fa fa-user-circle" /> {session.fullName} ({session.studentId})
-          </span>
-          <button type="button" className="btn btn-sm btn-default" onClick={onHome}>
-            <i className="fa fa-th-large" /> Trang chủ
-          </button>
-          <button type="button" className="btn btn-sm btn-warning" onClick={onReset} title="Đặt lại toàn bộ dữ liệu đăng ký thử">
-            <i className="fa fa-refresh" /> Đặt lại
-          </button>
-        </div>
-      </nav>
+    <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 bg-blue-800 px-4 py-2.5 text-white shadow-sm sm:px-6">
+      <div className="flex items-center gap-3">
+        <a href="#/home" className="text-base font-bold tracking-tight text-white no-underline" onClick={e => { e.preventDefault(); onHome(); }}>
+          MyBK DKMH
+        </a>
+        <span className="hidden rounded-full bg-white/15 px-2.5 py-0.5 text-xs sm:inline-block">
+          <i className="fa fa-graduation-cap mr-1" /> Cổng Đăng Ký Môn Học (HK262_D2)
+        </span>
+      </div>
+      <div className="flex items-center gap-2.5 text-xs">
+        <span className="hidden text-blue-100 md:inline">
+          <i className="fa fa-user-circle mr-1" /> {session.fullName} ({session.studentId})
+        </span>
+        <button type="button" className="cursor-pointer rounded-lg bg-white/15 px-3 py-1.5 font-medium text-white hover:bg-white/25" onClick={onHome}>
+          <i className="fa fa-th-large mr-1" /> Trang chủ
+        </button>
+        <button type="button" className="cursor-pointer rounded-lg bg-amber-400 px-3 py-1.5 font-semibold text-slate-900 hover:bg-amber-300" onClick={onReset} title="Đặt lại toàn bộ dữ liệu đăng ký thử">
+          <i className="fa fa-refresh mr-1" /> Đặt lại
+        </button>
+      </div>
     </header>
   );
 }
