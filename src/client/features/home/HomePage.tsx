@@ -1,6 +1,6 @@
 import type { StudentSession } from '../../../shared/types.ts';
 import type { AppRoute } from '../../core/router.ts';
-import { useToast } from '../../core/toastStore.tsx';
+import { notify } from '../../core/toast.ts';
 import { MAX_CREDITS } from '../dkmh/dkmhStore.ts';
 
 interface PortalServiceItem {
@@ -72,8 +72,6 @@ interface HomePageProps {
 }
 
 export function HomePage({ session, regCount, totalCredits, onLogout, onNavigate }: HomePageProps) {
-  const { notify } = useToast();
-
   function handleServiceClick(item: PortalServiceItem): void {
     if (item.id === 'dkmh') {
       onNavigate('dkmh');

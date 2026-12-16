@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
+import { Toaster } from 'sonner';
 import type { StudentSession } from '../shared/types.ts';
 import { fetchCourseDataset } from './core/apiClient.ts';
 import { getSession, loginMockStudent, logoutMockStudent } from './core/authStore.ts';
 import { useAppRoute } from './core/router.ts';
-import { ToastProvider, useToast } from './core/toastStore.tsx';
+import { notify } from './core/toast.ts';
 import { LoginPage } from './features/auth/LoginPage.tsx';
 import { DkmhPage } from './features/dkmh/DkmhPage.tsx';
 import { getTotalCredits, indexDataset, loadPersistedState } from './features/dkmh/dkmhStore.ts';
@@ -14,7 +15,6 @@ function AppShell() {
   const [session, setSession] = useState<StudentSession | null>(() => getSession());
   const [route, go] = useAppRoute(session);
   const snapshot = useDkmhSnapshot();
-  const { notify } = useToast();
 
   const [datasetMeta, setDatasetMeta] = useState<{ totalCourses: number; totalGroups: number } | null>(null);
   const [loadingDataset, setLoadingDataset] = useState(false);
@@ -36,7 +36,7 @@ function AppShell() {
         notify('error', 'Không tải được dữ liệu môn học hk262_d2_courses.json.');
       })
       .finally(() => setLoadingDataset(false));
-  }, [session, datasetMeta, loadingDataset, datasetError, notify]);
+  }, [session, datasetMeta, loadingDataset, datasetError]);
 
   function handleLogin(studentId: string): void {
     const next = loginMockStudent(studentId);
@@ -79,8 +79,9 @@ function AppShell() {
 
 export function App() {
   return (
-    <ToastProvider>
+    <>
       <AppShell />
-    </ToastProvider>
+      <Toaster position="bottom-right" richColors closeButton />
+    </>
   );
 }

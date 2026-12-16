@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CourseId, GroupId, KetquaId, RegisterResult, StudentSession } from '../../../shared/types.ts';
 import type { AppRoute } from '../../core/router.ts';
-import { useToast, type ToastTone } from '../../core/toastStore.tsx';
+import { notify, type ToastTone } from '../../core/toast.ts';
 import { CourseSearchPanel } from './CourseSearchPanel.tsx';
 import { HistoryModal, SwitchGroupModal, TimetableModal } from './DkmhModals.tsx';
 import { SemesterSection, SummarySection, type DkmhSectionId } from './DkmhSections.tsx';
@@ -31,24 +31,23 @@ interface DkmhPageProps {
 }
 
 function showFailureToast(
-  notify: (tone: ToastTone, text: string, highlight?: string) => void,
+  notifyFn: (tone: ToastTone, text: string, highlight?: string) => void,
   res: Extract<RegisterResult, { ok: false }>
 ): void {
   if (res.reason === 'DUPLICATE_COURSE') {
-    notify('error', 'đã được đăng ký. Hãy dùng chức năng "Đổi nhóm" nếu muốn đổi.', `Môn ${res.course.maMH}`);
+    notifyFn('error', 'đã được đăng ký. Hãy dùng chức năng "Đổi nhóm" nếu muốn đổi.', `Môn ${res.course.maMH}`);
   } else if (res.reason === 'MAX_CREDITS') {
-    notify('error', `Không thể đăng ký: vượt quá giới hạn ${MAX_CREDITS} tín chỉ (hiện có ${res.currentCredits} TC).`);
+    notifyFn('error', `Không thể đăng ký: vượt quá giới hạn ${MAX_CREDITS} tín chỉ (hiện có ${res.currentCredits} TC).`);
   } else if (res.reason === 'FULL') {
-    notify('error', `đã đủ sĩ số (${res.group.siSoToiDa}/${res.group.siSoToiDa}).`, `Nhóm lớp ${res.group.nhomLop}`);
+    notifyFn('error', `đã đủ sĩ số (${res.group.siSoToiDa}/${res.group.siSoToiDa}).`, `Nhóm lớp ${res.group.nhomLop}`);
   } else if (res.reason === 'CONFLICT') {
     const c = res.conflict;
-    notify('error', `vào ${c.slot.thu}.`, `Trùng lịch học với môn ${c.conflictCourse.maMH} (${c.conflictGroup.nhomLop})`);
+    notifyFn('error', `vào ${c.slot.thu}.`, `Trùng lịch học với môn ${c.conflictCourse.maMH} (${c.conflictGroup.nhomLop})`);
   }
 }
 
 export function DkmhPage({ session, datasetMeta, loading, loadError, onNavigate }: DkmhPageProps) {
   const snapshot = useDkmhSnapshot();
-  const { notify } = useToast();
   const [section, setSection] = useState<DkmhSectionId>('semesters');
   const [conflictGuard, setConflictGuard] = useState(true);
   const [modal, setModal] = useState<ActiveModal>({ type: 'none' });
