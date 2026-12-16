@@ -4,13 +4,28 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.client.json && tsc -p tsconfig.server.json",
     "lint": "eslint .",
-    "test": "node --test src/client/features/dkmh/dkmh.test.mjs src/server/db.test.mjs"
+    "test": "node --test src/client/features/dkmh/dkmh.test.ts src/server/db.test.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^10.17.0",
     "eslint-plugin-tailwindcss": "^4.4.0",
-    "globals": "^17.15.0"
+    "globals": "^17.15.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

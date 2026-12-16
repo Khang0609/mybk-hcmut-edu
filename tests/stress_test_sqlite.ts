@@ -1,30 +1,32 @@
 import fs from 'node:fs';
-import { createSqliteServer } from '../server_sqlite.mjs';
+import type { AddressInfo } from 'node:net';
+import { parseCourseDataset } from '../src/shared/parsers.ts';
+import type { GroupId } from '../src/shared/types.ts';
+import { createSqliteServer } from '../server_sqlite.ts';
 
 const CONCURRENCY = 300;
-const dataset = JSON.parse(fs.readFileSync('data/hk262_d2_courses.json', 'utf-8'));
+const raw = JSON.parse(fs.readFileSync('data/hk262_d2_courses.json', 'utf-8')) as unknown;
+const dataset = parseCourseDataset(raw);
 
-const availableGroupIds = [];
-let co2007GroupId = null;
-let syntheticId = 90000000;
+const availableGroupIds: GroupId[] = [];
+let co2007GroupId: GroupId | null = null;
 
-for (const c of dataset.courses || []) {
-  for (const g of c.classGroups || []) {
-    const id = g.nlmhId === null || g.nlmhId === undefined ? syntheticId++ : g.nlmhId;
+for (const c of dataset.courses) {
+  for (const g of c.classGroups) {
     if (c.maMH === 'CO2007' && g.nhomLop === 'CC01_CC01') {
-      co2007GroupId = id;
-    } else if (typeof g.daDangKy === 'number' && typeof g.siSoToiDa === 'number' && g.daDangKy < g.siSoToiDa) {
-      availableGroupIds.push(id);
+      co2007GroupId = g.nlmhId;
+    } else if (g.daDangKy !== null && g.siSoToiDa !== null && g.daDangKy < g.siSoToiDa) {
+      availableGroupIds.push(g.nlmhId);
     }
   }
 }
 
-async function runPool(total, concurrency, workerFn) {
+async function runPool(total: number, concurrency: number, workerFn: (idx: number) => Promise<void>) {
   let next = 0;
-  const latencies = new Array(total);
+  const latencies = new Array<number>(total);
   let errors = 0;
 
-  async function worker() {
+  async function worker(): Promise<void> {
     while (true) {
       const idx = next++;
       if (idx >= total) break;
@@ -58,10 +60,9 @@ async function runPool(total, concurrency, workerFn) {
 const { srv, db } = createSqliteServer();
 
 srv.listen(0, '127.0.0.1', async () => {
-  const { port } = srv.address();
-  const baseUrl = `http://127.0.0.1:${port}`;
+  const addr = srv.address() as AddressInfo;
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
 
-  // Test 1: 15,000 students spread across available groups
   const spreadStats = await runPool(15000, CONCURRENCY, async (idx) => {
     const nlmhId = availableGroupIds[idx % availableGroupIds.length];
     const res = await fetch(`${baseUrl}/api/register`, {
@@ -73,7 +74,6 @@ srv.listen(0, '127.0.0.1', async () => {
   });
   console.log('SQLITE_SPREAD_15000:', spreadStats);
 
-  // Test 2: 2,000 students fighting for 1 remaining slot in CO2007 CC01_CC01 (39/40)
   const hotStats = await runPool(2000, CONCURRENCY, async (idx) => {
     const res = await fetch(`${baseUrl}/api/register`, {
       method: 'POST',
@@ -84,8 +84,10 @@ srv.listen(0, '127.0.0.1', async () => {
   });
   console.log('SQLITE_HOT_GROUP_2000:', hotStats);
 
-  const co2007Row = db.prepare('SELECT group_code, registered_count, max_slots FROM dkmh_groups WHERE group_id = ?').get(co2007GroupId);
-  console.log('CO2007_FINAL_SEATS:', co2007Row);
+  if (co2007GroupId !== null) {
+    const co2007Row = db.prepare('SELECT group_code, registered_count, max_slots FROM dkmh_groups WHERE group_id = ?').get(co2007GroupId);
+    console.log('CO2007_FINAL_SEATS:', co2007Row);
+  }
 
   const statsRes = await fetch(`${baseUrl}/api/stats`);
   console.log('SQLITE_SERVER_METRICS:', await statsRes.json());

@@ -1,4 +1,6 @@
-export function initRecordsSchema(db) {
+import type { DatabaseSync } from 'node:sqlite';
+
+export function initRecordsSchema(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS student_enrollments (
       enrollment_id INTEGER PRIMARY KEY AUTOINCREMENT,

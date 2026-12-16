@@ -1,4 +1,6 @@
-export function initAuthSchema(db) {
+import type { DatabaseSync } from 'node:sqlite';
+
+export function initAuthSchema(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS students (
       student_id TEXT PRIMARY KEY,

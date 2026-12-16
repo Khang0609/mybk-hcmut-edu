@@ -1,4 +1,6 @@
-export function initDkmhSchema(db) {
+import type { DatabaseSync } from 'node:sqlite';
+
+export function initDkmhSchema(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS dkmh_periods (
       period_id INTEGER PRIMARY KEY,

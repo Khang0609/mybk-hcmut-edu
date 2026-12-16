@@ -1,4 +1,6 @@
-export function initAcademicSchema(db) {
+import type { DatabaseSync } from 'node:sqlite';
+
+export function initAcademicSchema(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS semesters (
       semester_id INTEGER PRIMARY KEY,
