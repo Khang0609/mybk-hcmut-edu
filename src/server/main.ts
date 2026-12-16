@@ -1,4 +1,4 @@
-import { createSqliteServer } from '../../server_sqlite.ts';
+import { createSqliteServer } from './server.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const DB_PATH = process.env.MYBK_DB_PATH || 'data/mybk.db';

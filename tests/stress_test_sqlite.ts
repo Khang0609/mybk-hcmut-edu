@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { parseCourseDataset } from '../src/shared/parsers.ts';
 import type { GroupId } from '../src/shared/types.ts';
-import { createSqliteServer } from '../server_sqlite.ts';
+import { createSqliteServer } from '../src/server/server.ts';
 
 const CONCURRENCY = 300;
 const raw = JSON.parse(fs.readFileSync('data/hk262_d2_courses.json', 'utf-8')) as unknown;
@@ -57,7 +57,7 @@ async function runPool(total: number, concurrency: number, workerFn: (idx: numbe
   };
 }
 
-const { srv, db } = createSqliteServer();
+const { srv, db } = createSqliteServer({ dbPath: 'data/stress_test.db', reset: true });
 
 srv.listen(0, '127.0.0.1', async () => {
   const addr = srv.address() as AddressInfo;
