@@ -3,6 +3,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 import tailwind from 'eslint-plugin-tailwindcss';
 import tseslint from 'typescript-eslint';
+import { errorContractPlugin } from './eslint-rules/error-contract.ts';
 
 export default [
   {
@@ -25,7 +26,11 @@ export default [
         ...globals.node
       }
     },
+    plugins: {
+      'error-contract': errorContractPlugin
+    },
     rules: {
+      'error-contract/no-dual-channel-error': 'error',
       'max-lines': ['warn', { max: 300, skipBlankLines: true, skipComments: true }],
       'max-lines-per-function': ['warn', { max: 60, skipBlankLines: true, skipComments: true }],
       'max-depth': ['warn', 4],
@@ -53,6 +58,15 @@ export default [
           message: 'Tránh dùng document.write() (API cũ, chặn render).'
         }
       ]
+    }
+  },
+  {
+    files: ['src/client/features/**/*.{ts,tsx}'],
+    plugins: {
+      'error-contract': errorContractPlugin
+    },
+    rules: {
+      'error-contract/no-try-catch-in-features': 'warn'
     }
   }
 ];
