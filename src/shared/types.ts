@@ -94,3 +94,110 @@ export interface DkmhMetrics {
   registerDup: number;
   dbErrors: number;
 }
+
+export interface StudentProfileData {
+  studentId: StudentId;
+  fullName: string;
+  orgEmail: string;
+  personalEmail: string;
+  phone: string;
+  classCode: string;
+  majorName: string;
+  programName: string;
+  faculty: string;
+  campus: string;
+  statusCode: string;
+  birthDate: string;
+  gender: string;
+  idCardNumber: string;
+  idCardDate: string;
+  idCardPlace: string;
+  enrollmentDate: string;
+  curriculumYear: number;
+  standardSemesters: number;
+  maxSemesters: number;
+  expectedGrad: string;
+  permanentAddress: string;
+  familyPhone: string;
+  fatherName: string;
+  fatherJob: string;
+  motherName: string;
+  motherJob: string;
+  conductScores: Array<{ semester: string; score: number; rank: string; updatedAt: string }>;
+}
+
+export interface ExamScheduleDto {
+  examId: number;
+  semesterCode: string;
+  courseCode: string;
+  courseName: string;
+  groupCode: string;
+  examType: string;
+  examDate: string;
+  startTime: string;
+  durationMin: number;
+  room: string;
+}
+
+export interface GradeEntryDto {
+  semesterCode: string;
+  courseCode: string;
+  courseName: string;
+  credits: number;
+  processScore: number | null;
+  finalScore: number | null;
+  letterGrade: string;
+  gpaPoint: number | null;
+  passed: boolean;
+  status: string;
+}
+
+export interface CurriculumCourseDto {
+  code: string;
+  name: string;
+  credits: number;
+  score: string;
+  letter: string;
+  passed: boolean;
+}
+
+export interface CurriculumEntryDto {
+  courseCode: string;
+  courseName: string;
+  knowledgeBlock: string;
+  credits: number;
+  mandatory: boolean;
+  recommendedSem: number;
+  courses?: CurriculumCourseDto[];
+}
+
+export interface GradesOverviewDto {
+  gpa4: number;
+  avg10: number;
+  earnedCredits: number;
+  requiredCredits: number;
+  enrollments: GradeEntryDto[];
+  curriculum: CurriculumEntryDto[];
+}
+
+export interface TuitionRecordDto {
+  invoiceCode: string;
+  semesterName: string;
+  description: string;
+  amountDue: number;
+  discount: number;
+  amountPaid: number;
+  remaining: number;
+  dueWindow: string;
+  status: string;
+  paidAt: string;
+}
+
+export interface ServiceRequestDto {
+  requestId: number;
+  serviceType: string;
+  semester: string;
+  note: string;
+  status: string;
+  createdAt: string;
+}

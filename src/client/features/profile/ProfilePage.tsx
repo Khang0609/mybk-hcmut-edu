@@ -1,102 +1,128 @@
 import { useState, type FormEvent } from 'react';
-import type { StudentSession } from '../../../shared/types.ts';
+import type { StudentProfileData, StudentSession } from '../../../shared/types.ts';
 import { PortalHeader } from '../../core/PortalHeader.tsx';
+import { updateStudentContact, usePortalData } from '../../core/portalStore.ts';
 import type { AppRoute } from '../../core/router.ts';
 import { notify } from '../../core/toast.ts';
 
-interface ConductRecord {
-  semester: string;
-  score: number;
-  rank: string;
-}
-
-interface CtxhRecord {
-  date: string;
-  activity: string;
-  days: number;
-}
-
-const CONDUCT_HISTORY: ConductRecord[] = [
-  { semester: 'HK251', score: 86, rank: 'Tốt' },
-  { semester: 'HK252', score: 91, rank: 'Xuất sắc' },
-  { semester: 'HK261', score: 88, rank: 'Tốt' }
-];
-
-const CTXH_ACTIVITIES: CtxhRecord[] = [
-  { date: '18/10/2025', activity: 'Ngày hội Hiến máu tình nguyện Bách Khoa', days: 4.0 },
-  { date: '15/01/2026', activity: 'Xuân Tình Nguyện - Chiến sĩ mặt trận Thủ Đức', days: 6.5 },
-  { date: '22/04/2026', activity: 'Hỗ trợ Ngày hội Tuyển sinh & Hướng nghiệp HCMUT', days: 3.0 }
-];
-
 export function ProfilePage({ session, onNavigate }: { session: StudentSession; onNavigate: (route: AppRoute) => void }) {
-  const [personalEmail, setPersonalEmail] = useState('sinhvien.bk@gmail.example');
-  const [phone, setPhone] = useState('0900 000 000');
+  const { profile, loading } = usePortalData(session.studentId);
+  const [emailDraft, setEmailDraft] = useState<string | null>(null);
+  const [phoneDraft, setPhoneDraft] = useState<string | null>(null);
 
-  function handleSaveContact(e: FormEvent<HTMLFormElement>): void {
+  const personalEmail = emailDraft ?? profile?.personalEmail ?? '';
+  const phone = phoneDraft ?? profile?.phone ?? '';
+
+  async function handleSaveContact(e: FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault();
-    notify('success', 'Đã cập nhật thông tin liên hệ cá nhân.');
+    try {
+      await updateStudentContact(session.studentId, personalEmail, phone);
+      setEmailDraft(null);
+      setPhoneDraft(null);
+      notify('success', 'Đã lưu email và số điện thoại mới.');
+    } catch {
+      notify('error', 'Chưa lưu được. Bạn hãy kiểm tra lại kết nối máy chủ.');
+    }
   }
-
-  const totalCtxh = CTXH_ACTIVITIES.reduce((sum, item) => sum + item.days, 0);
 
   return (
     <div className="min-h-screen bg-slate-100">
-      <PortalHeader title="Thông tin sinh viên" subtitle="Hồ sơ cá nhân, BHYT, ĐRL & Ngày CTXH" session={session} onNavigate={onNavigate} />
+      <PortalHeader title="Thông tin sinh viên" subtitle="Hồ sơ cá nhân, đào tạo, gia đình & Điểm rèn luyện" session={session} onNavigate={onNavigate} />
       <main className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-          <StudentIdentityCard session={session} />
-          <div className="space-y-5 lg:col-span-2">
-            <ContactUpdateCard
-              personalEmail={personalEmail}
-              phone={phone}
-              onEmailChange={setPersonalEmail}
-              onPhoneChange={setPhone}
-              onSubmit={handleSaveContact}
-            />
-            <HealthInsuranceCard studentId={session.studentId} />
+        {loading && !profile ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">Đang tải thông tin của bạn...</div>
+        ) : profile ? (
+          <>
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+              <StudentIdentityCard profile={profile} />
+              <div className="space-y-5 lg:col-span-2">
+                <AcademicTrainingCard profile={profile} />
+                <ContactUpdateCard personalEmail={personalEmail} phone={phone} onEmailChange={setEmailDraft} onPhoneChange={setPhoneDraft} onSubmit={handleSaveContact} />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <FamilyAndAddressCard profile={profile} />
+              <div className="space-y-5">
+                <HealthInsuranceCard studentId={profile.studentId} />
+                <ConductCard scores={profile.conductScores} />
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
+            Chưa tải được thông tin sinh viên. Bạn hãy bật máy chủ rồi thử lại.
           </div>
-        </div>
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <ConductCard records={CONDUCT_HISTORY} />
-          <CtxhCard activities={CTXH_ACTIVITIES} totalDays={totalCtxh} />
-        </div>
+        )}
       </main>
     </div>
   );
 }
 
-function StudentIdentityCard({ session }: { session: StudentSession }) {
-  const infoRows: Array<[string, string]> = [
-    ['MSSV', session.studentId],
-    ['Email trường', session.email],
-    ['Khoa / Viện', session.faculty],
-    ['Chương trình', session.program],
-    ['Lớp sinh hoạt', 'MT25KHM1'],
-    ['Hệ đào tạo', 'Chính quy (CQ2025)'],
-    ['Học kỳ hiện tại', session.semester]
+function getInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'BK';
+  if (parts.length === 1) return (parts[0] ?? 'BK').slice(0, 2).toUpperCase();
+  const secondLast = parts[parts.length - 2] ?? '';
+  const last = parts[parts.length - 1] ?? '';
+  return `${secondLast[0] ?? ''}${last[0] ?? ''}`.toUpperCase();
+}
+
+function StudentIdentityCard({ profile }: { profile: StudentProfileData }) {
+  const rows: Array<[string, string]> = [
+    ['MSSV', profile.studentId],
+    ['Ngày sinh', profile.birthDate],
+    ['Giới tính', profile.gender],
+    ['Số CCCD', profile.idCardNumber],
+    ['Ngày cấp / Nơi cấp', `${profile.idCardDate} • ${profile.idCardPlace}`],
+    ['Email trường', profile.orgEmail],
+    ['Mã lớp', profile.classCode]
   ];
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
       <div className="mb-4 flex items-center gap-3.5">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-700 text-xl font-bold text-white">
-          {session.studentId.slice(-2)}
+        <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-blue-700 text-lg font-bold text-white">
+          {getInitials(profile.fullName)}
         </div>
         <div>
-          <h2 className="text-base font-bold text-slate-900">{session.fullName}</h2>
+          <h2 className="text-base font-bold text-slate-900">{profile.fullName}</h2>
           <span className="mt-1 inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-            Đang học (ACTIVE)
+            {profile.statusCode}
           </span>
         </div>
       </div>
       <dl className="divide-y divide-slate-100 text-xs">
-        {infoRows.map(([label, val]) => (
+        {rows.map(([label, val]) => (
           <div key={label} className="flex justify-between gap-3 py-2.5">
             <dt className="text-slate-500">{label}</dt>
-            <dd className="text-right font-medium text-slate-900">{val}</dd>
+            <dd className="text-right font-medium text-slate-900">{val || '--'}</dd>
           </div>
         ))}
       </dl>
+    </section>
+  );
+}
+
+function AcademicTrainingCard({ profile }: { profile: StudentProfileData }) {
+  const items: Array<[string, string]> = [
+    ['Khoa / Đơn vị quản lý', profile.faculty],
+    ['Ngành đào tạo', profile.majorName],
+    ['Chương trình', profile.programName],
+    ['Cơ sở đào tạo', profile.campus],
+    ['Nhập học / Năm CTĐT', `${profile.enrollmentDate} (CTĐT ${profile.curriculumYear})`],
+    ['Số HK chuẩn / tối đa', `${profile.standardSemesters} HK / ${profile.maxSemesters} HK (TN chuẩn ${profile.expectedGrad})`]
+  ];
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <h3 className="mb-3 text-sm font-semibold text-slate-900"><i className="fa fa-university mr-1.5 text-blue-700" /> Thông tin đào tạo</h3>
+      <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+        {items.map(([k, v]) => (
+          <div key={k} className="rounded-lg bg-slate-50 p-3">
+            <div className="text-slate-500">{k}</div>
+            <div className="mt-0.5 font-semibold text-slate-900">{v || '--'}</div>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
@@ -116,37 +142,36 @@ function ContactUpdateCard({
 }) {
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-      <h3 className="mb-3 text-sm font-semibold text-slate-900">
-        <i className="fa fa-address-book-o mr-1.5 text-blue-700" /> Thông tin liên hệ
-      </h3>
+      <h3 className="mb-3 text-sm font-semibold text-slate-900"><i className="fa fa-address-book-o mr-1.5 text-blue-700" /> Thông tin liên lạc</h3>
       <form className="grid grid-cols-1 gap-3.5 sm:grid-cols-2" onSubmit={onSubmit}>
         <label className="text-xs font-medium text-slate-700">
-          Email cá nhân
-          <input
-            type="email"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-            value={personalEmail}
-            onChange={e => onEmailChange(e.target.value)}
-          />
+          Email liên lạc
+          <input type="email" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" value={personalEmail} onChange={e => onEmailChange(e.target.value)} />
         </label>
         <label className="text-xs font-medium text-slate-700">
-          Số điện thoại liên hệ
-          <input
-            type="text"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-            value={phone}
-            onChange={e => onPhoneChange(e.target.value)}
-          />
+          Số điện thoại
+          <input type="text" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" value={phone} onChange={e => onPhoneChange(e.target.value)} />
         </label>
         <div className="sm:col-span-2">
-          <button
-            type="submit"
-            className="cursor-pointer rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-800"
-          >
-            <i className="fa fa-save mr-1" /> Lưu thông tin liên hệ
+          <button type="submit" className="cursor-pointer rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800">
+            <i className="fa fa-save mr-1" /> Lưu thông tin
           </button>
         </div>
       </form>
+    </section>
+  );
+}
+
+function FamilyAndAddressCard({ profile }: { profile: StudentProfileData }) {
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <h3 className="mb-3 text-sm font-semibold text-slate-900"><i className="fa fa-home mr-1.5 text-blue-700" /> Thường trú &amp; Gia đình</h3>
+      <dl className="divide-y divide-slate-100 text-xs">
+        <div className="flex justify-between gap-3 py-2"><dt className="shrink-0 text-slate-500">Nơi thường trú</dt><dd className="text-right font-medium text-slate-900">{profile.permanentAddress}</dd></div>
+        <div className="flex justify-between gap-3 py-2"><dt className="shrink-0 text-slate-500">SĐT gia đình</dt><dd className="font-mono font-medium text-slate-900">{profile.familyPhone}</dd></div>
+        <div className="flex justify-between gap-3 py-2"><dt className="shrink-0 text-slate-500">Cha</dt><dd className="text-right font-medium text-slate-900">{profile.fatherName} ({profile.fatherJob})</dd></div>
+        <div className="flex justify-between gap-3 py-2"><dt className="shrink-0 text-slate-500">Mẹ</dt><dd className="text-right font-medium text-slate-900">{profile.motherName} ({profile.motherJob})</dd></div>
+      </dl>
     </section>
   );
 }
@@ -155,83 +180,47 @@ function HealthInsuranceCard({ studentId }: { studentId: string }) {
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-slate-900">
-          <i className="fa fa-medkit mr-1.5 text-emerald-600" /> Bảo hiểm y tế (BHYT)
-        </h3>
-        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">Còn hiệu lực</span>
+        <h3 className="text-sm font-semibold text-slate-900"><i className="fa fa-medkit mr-1.5 text-emerald-600" /> Thông tin y tế (BHYT)</h3>
+        <span className="whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">Còn hiệu lực</span>
       </div>
-      <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
         <div className="rounded-lg bg-slate-50 p-3">
           <div className="text-slate-500">Mã thẻ BHYT</div>
-          <div className="mt-1 font-mono font-semibold text-slate-900">SV47901{studentId.slice(-6)}</div>
+          <div className="mt-0.5 font-mono font-semibold text-slate-900">SV47901{studentId.slice(-6)}</div>
         </div>
         <div className="rounded-lg bg-slate-50 p-3">
-          <div className="text-slate-500">Nơi ĐK KCB ban đầu</div>
-          <div className="mt-1 font-semibold text-slate-900">Bệnh viện Đa khoa Khu vực Thủ Đức</div>
-        </div>
-        <div className="rounded-lg bg-slate-50 p-3">
-          <div className="text-slate-500">Thời hạn</div>
-          <div className="mt-1 font-semibold text-slate-900">01/01/2026 – 31/12/2026</div>
+          <div className="text-slate-500">Nơi ĐK khám chữa bệnh</div>
+          <div className="mt-0.5 font-semibold text-slate-900">BV Đa khoa KV Thủ Đức</div>
         </div>
       </div>
     </section>
   );
 }
 
-function ConductCard({ records }: { records: readonly ConductRecord[] }) {
+function formatDateVi(iso: string): string {
+  const m = iso.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso.slice(0, 10);
+}
+
+function ConductCard({ scores }: { scores: StudentProfileData['conductScores'] }) {
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-      <h3 className="mb-3 text-sm font-semibold text-slate-900">
-        <i className="fa fa-star mr-1.5 text-amber-500" /> Điểm rèn luyện (ĐRL)
-      </h3>
+      <h3 className="mb-3 text-sm font-semibold text-slate-900"><i className="fa fa-star mr-1.5 text-amber-500" /> Điểm rèn luyện</h3>
       <table className="w-full border-collapse text-left text-xs">
         <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
-          <tr>
-            <th className="px-3 py-2">Học kỳ</th>
-            <th className="px-3 py-2">Điểm</th>
-            <th className="px-3 py-2">Xếp loại</th>
-          </tr>
+          <tr><th className="px-3 py-2">Học kỳ</th><th className="px-3 py-2">Điểm</th><th className="px-3 py-2">Xếp loại</th><th className="px-3 py-2">Cập nhật</th></tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {records.map(r => (
+          {scores.map(r => (
             <tr key={r.semester}>
               <td className="px-3 py-2.5 font-semibold">{r.semester}</td>
-              <td className="px-3 py-2.5 font-mono font-semibold text-blue-700">{r.score} / 100</td>
-              <td className="px-3 py-2.5">
-                <span className="rounded bg-blue-50 px-2 py-0.5 font-semibold text-blue-700">{r.rank}</span>
-              </td>
+              <td className="px-3 py-2.5 font-mono font-semibold text-blue-700">{r.score}</td>
+              <td className="px-3 py-2.5"><span className="whitespace-nowrap rounded bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-700">{r.rank}</span></td>
+              <td className="whitespace-nowrap px-3 py-2.5 text-slate-500">{formatDateVi(r.updatedAt)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-    </section>
-  );
-}
-
-function CtxhCard({ activities, totalDays }: { activities: readonly CtxhRecord[]; totalDays: number }) {
-  const pct = Math.min(100, Math.round((totalDays / 15) * 100));
-  return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-slate-900">
-          <i className="fa fa-heart mr-1.5 text-rose-500" /> Ngày Công tác xã hội (CTXH)
-        </h3>
-        <span className="text-xs font-semibold text-slate-700">{totalDays} / 15 ngày</span>
-      </div>
-      <div className="mb-3 h-2 overflow-hidden rounded-full bg-slate-100">
-        <div className="h-full rounded-full bg-emerald-600" style={{ width: `${pct}%` }} />
-      </div>
-      <ul className="divide-y divide-slate-100 text-xs">
-        {activities.map(a => (
-          <li key={a.activity} className="flex items-center justify-between gap-2 py-2">
-            <div>
-              <div className="font-medium text-slate-900">{a.activity}</div>
-              <div className="text-slate-500">{a.date}</div>
-            </div>
-            <span className="shrink-0 rounded bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-700">+{a.days} ngày</span>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

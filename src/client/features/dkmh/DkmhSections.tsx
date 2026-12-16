@@ -79,7 +79,7 @@ export function SummarySection({
             className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             onClick={onShowSemesters}
           >
-            <i className="fa fa-home mr-1" /> TRANG CHÍNH
+            <i className="fa fa-list mr-1" /> Danh sách đợt ĐK
           </button>
           <button
             type="button"

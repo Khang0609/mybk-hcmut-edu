@@ -34,6 +34,21 @@ test('13-table schema initializes, seeds courses, and registers via HTTP', async
 
     assert.equal(res.status, 200);
     assert.equal(body.ok, true);
+
+    const profRes = await fetch(`${base}/api/profile/2550299`);
+    const profBody = (await profRes.json()) as { ok: boolean; data: { fullName: string; classCode: string } };
+    assert.equal(profRes.status, 200);
+    assert.equal(profBody.data.fullName, 'TRẦN NGUYÊN KHANG');
+    assert.equal(profBody.data.classCode, 'CC25KTM1');
+
+    const svcRes = await fetch(`${base}/api/services/2550299`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ serviceType: 'TRANSCRIPT', semester: '20261', note: 'Test request' })
+    });
+    const svcBody = (await svcRes.json()) as { ok: boolean; data: { requestId: number } };
+    assert.equal(svcRes.status, 201);
+    assert.equal(svcBody.ok, true);
   } finally {
     await new Promise<void>(resolve => srv.close(() => resolve()));
     for (const suffix of ['', '-shm', '-wal']) {

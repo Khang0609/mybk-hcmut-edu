@@ -43,7 +43,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
           </button>
         </form>
         <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2.5 text-xs text-slate-600">
-          <i className="fa fa-info-circle text-blue-600" /> Chế độ xác thực giả lập cục bộ. Nhấn nút trên để vào thẳng cổng sinh viên.
+          <i className="fa fa-info-circle text-blue-600" /> Nhập mã số sinh viên rồi bấm nút ở trên để vào trang của bạn.
         </div>
       </section>
     </main>

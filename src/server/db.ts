@@ -6,6 +6,7 @@ import { initAuthSchema } from './schemas/authSchema.ts';
 import { initAcademicSchema } from './schemas/academicSchema.ts';
 import { initDkmhSchema } from './schemas/dkmhSchema.ts';
 import { initRecordsSchema } from './schemas/recordsSchema.ts';
+import { seedStudentPortalData } from './seedStudentData.ts';
 
 const DEFAULT_SEMESTER_ID = 710;
 const DEFAULT_PERIOD_ID = 791;
@@ -37,6 +38,7 @@ export function initDatabase(
 
   const countRow = db.prepare('SELECT COUNT(*) AS c FROM courses').get() as { c?: unknown } | undefined;
   if (Number(countRow?.c ?? 0) === 0) seedInitialData(db, datasetPath);
+  seedStudentPortalData(db);
   return db;
 }
 

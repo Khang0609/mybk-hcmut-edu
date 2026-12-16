@@ -43,6 +43,8 @@ export default [
       'no-eval': 'error',
       'no-implied-eval': 'error',
       'tailwindcss/no-custom-classname': 'off',
+      'tailwindcss/no-unnecessary-arbitrary-value': 'error',
+      'tailwindcss/enforces-shorthand': 'error',
       'no-restricted-syntax': [
         'error',
         {

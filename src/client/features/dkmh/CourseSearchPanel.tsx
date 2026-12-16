@@ -136,7 +136,7 @@ function PaginationBar({
 }) {
   return (
     <div className="flex items-center justify-between text-xs text-slate-500">
-      <span>Trang {currentPage} / {totalPages} ({total} môn)</span>
+      <span>Trang {currentPage} / {totalPages} ({total.toLocaleString('vi-VN')} môn)</span>
       <div className="flex gap-1.5">
         <button type="button" className="cursor-pointer rounded border border-slate-300 bg-white px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40" disabled={currentPage <= 1} onClick={() => onGoToPage(1)}>Đầu</button>
         <button type="button" className="cursor-pointer rounded border border-slate-300 bg-white px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40" disabled={currentPage <= 1} onClick={() => onGoToPage(currentPage - 1)}>Trước</button>

@@ -7,11 +7,11 @@ const DEFAULT_STUDENT_ID = '2550299' as StudentId;
 
 const DEFAULT_STUDENT: Omit<StudentSession, 'loggedInAt'> = {
   studentId: DEFAULT_STUDENT_ID,
-  fullName: 'Sinh viên thử nghiệm',
-  email: '2550299@hcmut.edu.vn',
-  faculty: 'Khoa Khoa học & Kỹ thuật Máy tính',
-  program: 'Kỹ sư Chính quy - CQ2025',
-  semester: 'HK262'
+  fullName: 'TRẦN NGUYÊN KHANG',
+  email: 'khang.trangiggs69@hcmut.edu.vn',
+  faculty: 'Khoa Khoa học và Kỹ thuật Máy tính',
+  program: 'Chương trình Đại học Dạy và học bằng tiếng Anh',
+  semester: '20261'
 };
 
 function parseSession(raw: unknown): StudentSession | null {
@@ -19,13 +19,14 @@ function parseSession(raw: unknown): StudentSession | null {
   const obj = raw as Record<string, unknown>;
   const studentId = toStudentId(obj.studentId);
   if (!studentId || typeof obj.fullName !== 'string') return null;
+  const isDefaultDemo = studentId === DEFAULT_STUDENT_ID && obj.fullName === 'Sinh viên thử nghiệm';
   return {
     studentId,
-    fullName: obj.fullName,
-    email: typeof obj.email === 'string' ? obj.email : `${studentId}@hcmut.edu.vn`,
-    faculty: typeof obj.faculty === 'string' ? obj.faculty : DEFAULT_STUDENT.faculty,
-    program: typeof obj.program === 'string' ? obj.program : DEFAULT_STUDENT.program,
-    semester: typeof obj.semester === 'string' ? obj.semester : DEFAULT_STUDENT.semester,
+    fullName: isDefaultDemo ? DEFAULT_STUDENT.fullName : obj.fullName,
+    email: isDefaultDemo ? DEFAULT_STUDENT.email : (typeof obj.email === 'string' ? obj.email : `${studentId}@hcmut.edu.vn`),
+    faculty: isDefaultDemo ? DEFAULT_STUDENT.faculty : (typeof obj.faculty === 'string' ? obj.faculty : DEFAULT_STUDENT.faculty),
+    program: isDefaultDemo ? DEFAULT_STUDENT.program : (typeof obj.program === 'string' ? obj.program : DEFAULT_STUDENT.program),
+    semester: isDefaultDemo ? DEFAULT_STUDENT.semester : (typeof obj.semester === 'string' ? obj.semester : DEFAULT_STUDENT.semester),
     loggedInAt: typeof obj.loggedInAt === 'string' ? obj.loggedInAt : ''
   };
 }
@@ -45,7 +46,7 @@ export function loginMockStudent(studentIdInput: string): StudentSession {
   const session: StudentSession = {
     ...DEFAULT_STUDENT,
     studentId: code,
-    email: `${code}@hcmut.edu.vn`,
+    email: code === DEFAULT_STUDENT_ID ? DEFAULT_STUDENT.email : `${code}@hcmut.edu.vn`,
     loggedInAt: new Date().toISOString()
   };
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));
