@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const data = JSON.parse(fs.readFileSync('hk262_d2_courses.json', 'utf-8'));
+const data = JSON.parse(fs.readFileSync('data/hk262_d2_courses.json', 'utf-8'));
 
 // Mirror indexing & validation logic from app.js
 function buildIndex(dataset) {

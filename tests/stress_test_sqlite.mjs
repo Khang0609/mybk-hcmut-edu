@@ -1,8 +1,8 @@
 import fs from 'node:fs';
-import { createSqliteServer } from './server_sqlite.mjs';
+import { createSqliteServer } from '../server_sqlite.mjs';
 
 const CONCURRENCY = 300;
-const dataset = JSON.parse(fs.readFileSync('hk262_d2_courses.json', 'utf-8'));
+const dataset = JSON.parse(fs.readFileSync('data/hk262_d2_courses.json', 'utf-8'));
 
 const availableGroupIds = [];
 let co2007GroupId = null;
@@ -84,7 +84,7 @@ srv.listen(0, '127.0.0.1', async () => {
   });
   console.log('SQLITE_HOT_GROUP_2000:', hotStats);
 
-  const co2007Row = db.prepare('SELECT ma_mh, nhom_lop, registered, max_slots FROM class_groups WHERE nlmh_id = ?').get(co2007GroupId);
+  const co2007Row = db.prepare('SELECT group_code, registered_count, max_slots FROM dkmh_groups WHERE group_id = ?').get(co2007GroupId);
   console.log('CO2007_FINAL_SEATS:', co2007Row);
 
   const statsRes = await fetch(`${baseUrl}/api/stats`);

@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --test src/client/features/dkmh/dkmh.test.mjs src/server/db.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

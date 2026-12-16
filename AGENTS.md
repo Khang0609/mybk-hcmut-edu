@@ -15,6 +15,10 @@ Dự án này là cổng thông tin sinh viên **MyBK (HCMUT)** phát triển th
 ## 2. Chuẩn Code Clean & Linter
 
 - Luôn chạy `pnpm lint` (ESLint) trước khi hoàn thành task.
+- **Tổ chức thư mục:**
+  - `data/`: chứa dữ liệu JSON/SQLite (`hk262_d2_courses.json`, `*.db`).
+  - `tests/`: chứa E2E test và stress test (`stress_test_sqlite.mjs`).
+  - Unit test đặt kế bên file nguồn (`*.test.mjs` trong `src/`).
 - **Không God File:** Mỗi file tối đa **300 dòng** (trừ dòng trống và comment). Nếu vượt quá, phải tách theo feature/module.
 - **Không hàm khổng lồ:** Mỗi hàm tối đa **60 dòng**, lồng tối đa **4 tầng** (`max-depth: 4`), độ phức tạp rẽ nhánh tối đa **12** (`complexity: 12`).
 - **Cú pháp hiện đại:** Cấm `var`, dùng `const`/`let`, luôn dùng `===` (`eqeqeq`), không dùng API deprecated (`document.write`, ...).
