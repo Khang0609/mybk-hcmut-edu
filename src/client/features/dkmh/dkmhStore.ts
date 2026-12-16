@@ -27,14 +27,33 @@ export interface DkmhSnapshot {
   nextKetquaId: KetquaId;
 }
 
+function readInitialPersisted(): Pick<DkmhSnapshot, 'registrations' | 'history' | 'confirmed' | 'nextKetquaId'> {
+  const fallback = {
+    registrations: [] as RegistrationRecord[],
+    history: [] as HistoryEntry[],
+    confirmed: false,
+    nextKetquaId: 900001 as KetquaId
+  };
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
+    if (!raw) return fallback;
+    const saved = JSON.parse(raw) as Record<string, unknown>;
+    return {
+      registrations: parseSavedRegistrations(saved.registrations),
+      history: parseSavedHistory(saved.history),
+      confirmed: Boolean(saved.confirmed),
+      nextKetquaId: toKetquaId(saved.nextKetquaId) ?? fallback.nextKetquaId
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 let snapshot: DkmhSnapshot = {
   dataset: null,
   courseById: new Map(),
   groupById: new Map(),
-  registrations: [],
-  history: [],
-  confirmed: false,
-  nextKetquaId: 900001 as KetquaId
+  ...readInitialPersisted()
 };
 
 const listeners = new Set<() => void>();

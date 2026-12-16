@@ -1,13 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import type { StudentSession } from '../../shared/types.ts';
 
-export type AppRoute = 'login' | 'home' | 'dkmh';
+export type AppRoute =
+  | 'login'
+  | 'home'
+  | 'dkmh'
+  | 'profile'
+  | 'schedule'
+  | 'grades'
+  | 'tuition'
+  | 'services';
+
+const VALID_ROUTES = new Set<AppRoute>([
+  'login',
+  'home',
+  'dkmh',
+  'profile',
+  'schedule',
+  'grades',
+  'tuition',
+  'services'
+]);
 
 function parseHashRoute(session: StudentSession | null): AppRoute {
-  const hash = window.location.hash.replace(/^#\/?/, '').trim();
-  if (hash === 'login' || hash === 'home' || hash === 'dkmh') {
-    return hash;
-  }
+  const hash = window.location.hash.replace(/^#\/?/, '').trim() as AppRoute;
+  if (VALID_ROUTES.has(hash)) return hash;
   return session ? 'home' : 'login';
 }
 
@@ -25,27 +42,21 @@ export function navigate(route: AppRoute): void {
   }
 }
 
+function subscribeHash(listener: () => void): () => void {
+  window.addEventListener('hashchange', listener);
+  return () => window.removeEventListener('hashchange', listener);
+}
+
 export function useAppRoute(session: StudentSession | null): [AppRoute, (route: AppRoute) => void] {
-  const [route, setRoute] = useState<AppRoute>(() => resolveGuardedRoute(session));
-
-  const syncRoute = useCallback(() => {
-    const next = resolveGuardedRoute(session);
-    const target = `#/${next}`;
-    if (window.location.hash !== target) {
-      window.location.hash = target;
-    }
-    setRoute(next);
-  }, [session]);
-
-  useEffect(() => {
-    syncRoute();
-    window.addEventListener('hashchange', syncRoute);
-    return () => window.removeEventListener('hashchange', syncRoute);
-  }, [syncRoute]);
-
+  const rawHash = useSyncExternalStore(
+    subscribeHash,
+    () => window.location.hash,
+    () => ''
+  );
+  void rawHash;
+  const route = resolveGuardedRoute(session);
   const go = useCallback((target: AppRoute) => {
     navigate(target);
   }, []);
-
   return [route, go];
 }

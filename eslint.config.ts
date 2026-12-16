@@ -1,5 +1,7 @@
+import path from 'node:path';
 import js from '@eslint/js';
 import globals from 'globals';
+import tailwind from 'eslint-plugin-tailwindcss';
 import tseslint from 'typescript-eslint';
 
 export default [
@@ -8,7 +10,13 @@ export default [
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  tailwind.configs.recommended,
   {
+    settings: {
+      tailwindcss: {
+        config: path.resolve('src/client/index.css')
+      }
+    },
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',
@@ -29,6 +37,14 @@ export default [
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
       'no-eval': 'error',
       'no-implied-eval': 'error',
+      'tailwindcss/no-custom-classname': 'off',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.name='useEffect']",
+          message: 'Cấm dùng useEffect. Hãy dùng useSyncExternalStore hoặc xử lý trong event/store.'
+        }
+      ],
       'no-restricted-properties': [
         'error',
         {

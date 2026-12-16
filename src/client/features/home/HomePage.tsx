@@ -1,10 +1,9 @@
 import type { StudentSession } from '../../../shared/types.ts';
 import type { AppRoute } from '../../core/router.ts';
-import { notify } from '../../core/toast.ts';
 import { MAX_CREDITS } from '../dkmh/dkmhStore.ts';
 
 interface PortalServiceItem {
-  id: string;
+  id: Exclude<AppRoute, 'login' | 'home'>;
   icon: string;
   title: string;
   badge: string;
@@ -25,7 +24,7 @@ const PORTAL_SERVICES: PortalServiceItem[] = [
     id: 'profile',
     icon: 'fa-id-card-o',
     title: 'Thông tin sinh viên',
-    badge: 'Sắp triển khai',
+    badge: 'Hồ sơ & BHYT',
     badgeCls: 'bg-blue-50 text-blue-700',
     desc: 'Hồ sơ cá nhân, lớp sinh hoạt, BHYT, điểm rèn luyện và ngày CTXH.'
   },
@@ -33,7 +32,7 @@ const PORTAL_SERVICES: PortalServiceItem[] = [
     id: 'schedule',
     icon: 'fa-calendar',
     title: 'Thời khóa biểu & Lịch thi',
-    badge: 'Sắp triển khai',
+    badge: 'HK262',
     badgeCls: 'bg-blue-50 text-blue-700',
     desc: 'Lịch học theo tuần, phòng học và lịch thi giữa kỳ, cuối kỳ.'
   },
@@ -41,7 +40,7 @@ const PORTAL_SERVICES: PortalServiceItem[] = [
     id: 'grades',
     icon: 'fa-graduation-cap',
     title: 'Kết quả học tập & CTĐT',
-    badge: 'Sắp triển khai',
+    badge: 'GPA & CTĐT',
     badgeCls: 'bg-blue-50 text-blue-700',
     desc: 'Bảng điểm học kỳ, điểm thành phần, GPA và tiến độ tích lũy.'
   },
@@ -49,7 +48,7 @@ const PORTAL_SERVICES: PortalServiceItem[] = [
     id: 'tuition',
     icon: 'fa-credit-card',
     title: 'Học phí & BKPay',
-    badge: 'Sắp triển khai',
+    badge: 'Công nợ HK262',
     badgeCls: 'bg-blue-50 text-blue-700',
     desc: 'Công nợ học phí theo tín chỉ đã đăng ký và lịch sử thanh toán.'
   },
@@ -57,7 +56,7 @@ const PORTAL_SERVICES: PortalServiceItem[] = [
     id: 'services',
     icon: 'fa-file-text-o',
     title: 'Dịch vụ sinh viên',
-    badge: 'Sắp triển khai',
+    badge: 'Trực tuyến',
     badgeCls: 'bg-blue-50 text-blue-700',
     desc: 'Giấy xác nhận sinh viên, phúc tra bài thi, hoãn thi và rút môn.'
   }
@@ -72,14 +71,6 @@ interface HomePageProps {
 }
 
 export function HomePage({ session, regCount, totalCredits, onLogout, onNavigate }: HomePageProps) {
-  function handleServiceClick(item: PortalServiceItem): void {
-    if (item.id === 'dkmh') {
-      onNavigate('dkmh');
-      return;
-    }
-    notify('notice', 'đã có schema DB và sẽ được dựng ở bước tiếp theo.', `Phân hệ ${item.title}`);
-  }
-
   return (
     <div className="min-h-screen bg-slate-100">
       <HomeTopbar session={session} onLogout={onLogout} />
@@ -93,7 +84,7 @@ export function HomePage({ session, regCount, totalCredits, onLogout, onNavigate
                 key={s.id}
                 type="button"
                 className="group flex cursor-pointer flex-col rounded-xl border border-slate-200 bg-white p-5 text-left shadow-xs transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
-                onClick={() => handleServiceClick(s)}
+                onClick={() => onNavigate(s.id)}
               >
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-700 transition group-hover:bg-blue-700 group-hover:text-white">
