@@ -54,15 +54,15 @@ const noDualChannelError: Rule.RuleModule = {
 
 const noTryCatchInFeatures: Rule.RuleModule = {
   meta: {
-    type: 'suggestion',
-    docs: { description: 'Disallow try/catch in UI feature modules; handle errors at core/apiClient boundary' }
+    type: 'problem',
+    docs: { description: 'Disallow try/catch in UI TSX components; return ApiResult<T> from core/apiClient or store' }
   },
   create(context) {
     return {
       TryStatement(node) {
         context.report({
           node,
-          message: 'Tránh rào try/catch trong UI/feature. Hãy xử lý boundary tại core/apiClient và trả kết quả rõ ràng.'
+          message: 'Không dùng try/catch trong UI (.tsx). Hãy trả ApiResult<T> từ core/apiClient hoặc store.'
         });
       }
     };
