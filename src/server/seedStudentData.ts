@@ -155,30 +155,53 @@ const CURRICULUM_COURSES: Record<number, Array<{ code: string; name: string; cre
   ]
 };
 
+/**
+ * Idempotently seeds student portal demo data only when absent so user updates persist across restarts.
+ */
 export function seedStudentPortalData(db: DatabaseSync): void {
-  seedStudentProfileAndRecords(db);
-  seedAcademicAndGrades(db);
-  seedExamsTuitionAndServices(db);
+  db.exec('BEGIN');
+  try {
+    seedStudentProfileAndRecords(db);
+    seedAcademicAndGrades(db);
+    seedExamsTuitionAndServices(db);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
 }
 
 function seedStudentProfileAndRecords(db: DatabaseSync): void {
-  db.prepare(
-    `INSERT OR REPLACE INTO students
-      (student_id, code, full_name, org_email, personal_email, class_code, major_code, curriculum_code, cohort_year, status_code, profile_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    '2550299', '2550299', 'TRẦN NGUYÊN KHANG', 'khang.trangiggs69@hcmut.edu.vn', 'trannguyenkhang836@gmail.com',
-    'CC25KTM1', 'KTM', 'DH_CTTA_MT_NG_7480106_2025', 2025, 'Đang học', STUDENT_PROFILE_JSON
-  );
+  const existing = db.prepare('SELECT profile_json FROM students WHERE student_id = ?').get('2550299') as { profile_json?: string | null } | undefined;
+  if (!existing) {
+    db.prepare(
+      `INSERT INTO students
+        (student_id, code, full_name, org_email, personal_email, class_code, major_code, curriculum_code, cohort_year, status_code, profile_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      '2550299', '2550299', 'TRẦN NGUYÊN KHANG', 'khang.trangiggs69@hcmut.edu.vn', 'trannguyenkhang836@gmail.com',
+      'CC25KTM1', 'KTM', 'DH_CTTA_MT_NG_7480106_2025', 2025, 'Đang học', STUDENT_PROFILE_JSON
+    );
+  } else if (!existing.profile_json) {
+    db.prepare(
+      `UPDATE students SET full_name = ?, org_email = ?, personal_email = ?, class_code = ?, major_code = ?, curriculum_code = ?, cohort_year = ?, status_code = ?, profile_json = ?
+       WHERE student_id = ?`
+    ).run(
+      'TRẦN NGUYÊN KHANG', 'khang.trangiggs69@hcmut.edu.vn', 'trannguyenkhang836@gmail.com',
+      'CC25KTM1', 'KTM', 'DH_CTTA_MT_NG_7480106_2025', 2025, 'Đang học', STUDENT_PROFILE_JSON, '2550299'
+    );
+  }
 
-  db.prepare('DELETE FROM student_records WHERE student_id = ?').run('2550299');
-  const insertRec = db.prepare(
-    'INSERT INTO student_records (student_id, record_type, semester_code, data_json, updated_at) VALUES (?, ?, ?, ?, ?)'
-  );
-  insertRec.run('2550299', 'TRAINING_POINTS', '20252', JSON.stringify({ score: 92, rank: 'Xuất sắc' }), '2026-12-11T14:32:05');
-  insertRec.run('2550299', 'TRAINING_POINTS', '20251', JSON.stringify({ score: 95, rank: 'Xuất sắc' }), '2026-10-30T10:41:23');
-  insertRec.run('2550299', 'TIMETABLE_20261', '20261', JSON.stringify(TIMETABLE_20261), '2026-11-30T14:13:25');
-  insertRec.run('2550299', 'CURRICULUM_COURSES', '2025', JSON.stringify(CURRICULUM_COURSES), '2026-12-09T09:10:00');
+  const recCount = db.prepare('SELECT COUNT(*) AS c FROM student_records WHERE student_id = ?').get('2550299') as { c: number };
+  if (recCount.c === 0) {
+    const insertRec = db.prepare(
+      'INSERT INTO student_records (student_id, record_type, semester_code, data_json, updated_at) VALUES (?, ?, ?, ?, ?)'
+    );
+    insertRec.run('2550299', 'TRAINING_POINTS', '20252', JSON.stringify({ score: 92, rank: 'Xuất sắc' }), '2026-12-11T14:32:05');
+    insertRec.run('2550299', 'TRAINING_POINTS', '20251', JSON.stringify({ score: 95, rank: 'Xuất sắc' }), '2026-10-30T10:41:23');
+    insertRec.run('2550299', 'TIMETABLE_20261', '20261', JSON.stringify(TIMETABLE_20261), '2026-11-30T14:13:25');
+    insertRec.run('2550299', 'CURRICULUM_COURSES', '2025', JSON.stringify(CURRICULUM_COURSES), '2026-12-09T09:10:00');
+  }
 }
 
 function seedAcademicAndGrades(db: DatabaseSync): void {
@@ -188,44 +211,50 @@ function seedAcademicAndGrades(db: DatabaseSync): void {
   insSem.run(20252, '20252', 'Học kỳ 2 Năm học 2025 - 2026', 0);
   insSem.run(20261, '20261', 'Học kỳ 1 Năm học 2026 - 2027', 1);
 
-  db.prepare('DELETE FROM curriculum_items WHERE curriculum_code = ?').run('DH_CTTA_MT_NG_7480106_2025');
-  const insCurr = db.prepare(
-    'INSERT INTO curriculum_items (curriculum_code, course_id, knowledge_block_id, knowledge_block_name, is_mandatory, required_credits, recommended_sem) VALUES (?, ?, ?, ?, ?, ?, ?)'
-  );
-  for (const [cid, name, mand, credits, sem] of CURRICULUM_BLOCKS) {
-    insCurr.run('DH_CTTA_MT_NG_7480106_2025', cid, cid, name, mand, credits, sem);
+  const currCount = db.prepare('SELECT COUNT(*) AS c FROM curriculum_items WHERE curriculum_code = ?').get('DH_CTTA_MT_NG_7480106_2025') as { c: number };
+  if (currCount.c === 0) {
+    const insCurr = db.prepare(
+      'INSERT INTO curriculum_items (curriculum_code, course_id, knowledge_block_id, knowledge_block_name, is_mandatory, required_credits, recommended_sem) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    );
+    for (const [cid, name, mand, credits, sem] of CURRICULUM_BLOCKS) {
+      insCurr.run('DH_CTTA_MT_NG_7480106_2025', cid, cid, name, mand, credits, sem);
+    }
   }
 
-  db.prepare('DELETE FROM student_enrollments WHERE student_id = ?').run('2550299');
-  const insEnr = db.prepare(
-    `INSERT INTO student_enrollments
-      (student_id, semester_id, course_id, credits, process_score, final_score, letter_grade, gpa_point, is_passed, components_json, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  );
-  for (const [sem, cid, code, name, credits, score, letter, gpa, passed, status] of ALL_GRADES) {
-    insEnr.run('2550299', sem, cid, credits, null, score, letter, gpa, passed, JSON.stringify({ code, name }), status);
+  const enrCount = db.prepare('SELECT COUNT(*) AS c FROM student_enrollments WHERE student_id = ?').get('2550299') as { c: number };
+  if (enrCount.c === 0) {
+    const insEnr = db.prepare(
+      `INSERT INTO student_enrollments
+        (student_id, semester_id, course_id, credits, process_score, final_score, letter_grade, gpa_point, is_passed, components_json, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+    for (const [sem, cid, code, name, credits, score, letter, gpa, passed, status] of ALL_GRADES) {
+      insEnr.run('2550299', sem, cid, credits, null, score, letter, gpa, passed, JSON.stringify({ code, name }), status);
+    }
   }
 }
 
 function seedExamsTuitionAndServices(db: DatabaseSync): void {
-  db.prepare('DELETE FROM exam_schedules WHERE semester_id = 20261').run();
-  const insEx = db.prepare(
-    'INSERT INTO exam_schedules (semester_id, course_id, group_id, exam_type, exam_date, start_time, duration_min, room) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-  );
-  const exams: Array<[number, number, string, string, string, number, string]> = [
-    [1007, 1, 'GK', '2026-10-12', '15:00', 60, 'B4-406 (BK-CS1) | CO1007 - Cấu trúc Rời rạc cho KHMT'],
-    [2103, 1, 'GK', '2026-10-14', '07:00', 60, 'B6-302 (BK-CS1) | CO2103 - Mạch điện - điện tử'],
-    [2003, 4, 'GK', '2026-10-15', '07:00', 60, 'B4-504 (BK-CS1) | CO2003 - Cấu trúc Dữ liệu & Giải thuật'],
-    [2013, 2, 'GK', '2026-10-15', '13:00', 50, 'B4-305 (BK-CS1) | MT2013 - Xác suất và Thống kê'],
-    [9901, 16, 'CK', '2026-12-05', '13:30', 90, 'C6-102 (BK-CS1) | CNTTNC - CNTTNC'],
-    [2103, 1, 'CK', '2026-12-21', '15:30', 90, 'B6-305 (BK-CS1) | CO2103 - Mạch điện - điện tử'],
-    [1031, 4, 'CK', '2026-12-22', '13:00', 50, 'B8-303 (BK-CS1) | SP1031 - Triết học Mác - Lênin'],
-    [1007, 1, 'CK', '2026-12-23', '09:30', 70, 'B4-303 (BK-CS1) | CO1007 - Cấu trúc Rời rạc cho KHMT'],
-    [2003, 4, 'CK', '2026-12-25', '15:30', 90, 'B4-301 (BK-CS1) | CO2003 - Cấu trúc Dữ liệu & Giải thuật'],
-    [2013, 2, 'CK', '2026-12-29', '13:00', 70, 'B8-304 (BK-CS1) | MT2013 - Xác suất và Thống kê']
-  ];
-  for (const [cid, gid, type, date, time, dur, room] of exams) {
-    insEx.run(20261, cid, gid, type, date, time, dur, room);
+  const exCount = db.prepare('SELECT COUNT(*) AS c FROM exam_schedules WHERE semester_id = 20261').get() as { c: number };
+  if (exCount.c === 0) {
+    const insEx = db.prepare(
+      'INSERT INTO exam_schedules (semester_id, course_id, course_code, course_name, group_id, group_code, exam_type, exam_date, start_time, duration_min, room) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    const exams: Array<[number, string, string, number, string, string, string, string, number, string]> = [
+      [1007, 'CO1007', 'Cấu trúc Rời rạc cho KHMT', 1, 'CC01', 'GK', '2026-10-12', '15:00', 60, 'B4-406 (BK-CS1)'],
+      [2103, 'CO2103', 'Mạch điện - điện tử', 1, 'CC01', 'GK', '2026-10-14', '07:00', 60, 'B6-302 (BK-CS1)'],
+      [2003, 'CO2003', 'Cấu trúc Dữ liệu & Giải thuật', 4, 'CC04', 'GK', '2026-10-15', '07:00', 60, 'B4-504 (BK-CS1)'],
+      [2013, 'MT2013', 'Xác suất và Thống kê', 2, 'CC02', 'GK', '2026-10-15', '13:00', 50, 'B4-305 (BK-CS1)'],
+      [9901, 'CNTTNC', 'CNTT Nâng cao', 16, 'L16', 'CK', '2026-12-05', '13:30', 90, 'C6-102 (BK-CS1)'],
+      [2103, 'CO2103', 'Mạch điện - điện tử', 1, 'CC01', 'CK', '2026-12-21', '15:30', 90, 'B6-305 (BK-CS1)'],
+      [1031, 'SP1031', 'Triết học Mác - Lênin', 4, 'CC04', 'CK', '2026-12-22', '13:00', 50, 'B8-303 (BK-CS1)'],
+      [1007, 'CO1007', 'Cấu trúc Rời rạc cho KHMT', 1, 'CC01', 'CK', '2026-12-23', '09:30', 70, 'B4-303 (BK-CS1)'],
+      [2003, 'CO2003', 'Cấu trúc Dữ liệu & Giải thuật', 4, 'CC04', 'CK', '2026-12-25', '15:30', 90, 'B4-301 (BK-CS1)'],
+      [2013, 'MT2013', 'Xác suất và Thống kê', 2, 'CC02', 'CK', '2026-12-29', '13:00', 70, 'B8-304 (BK-CS1)']
+    ];
+    for (const [cid, code, name, gid, gcode, type, date, time, dur, room] of exams) {
+      insEx.run(20261, cid, code, name, gid, gcode, type, date, time, dur, room);
+    }
   }
 
   const invCount = db.prepare('SELECT COUNT(*) AS c FROM tuition_invoices WHERE student_id = ?').get('2550299') as { c: number };

@@ -1,5 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite';
 
+function ensureColumn(db: DatabaseSync, table: string, column: string, definition: string): void {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+  if (!cols.some(c => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
+  }
+}
+
 export function initRecordsSchema(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS student_enrollments (
@@ -23,7 +30,10 @@ export function initRecordsSchema(db: DatabaseSync): void {
       exam_id INTEGER PRIMARY KEY AUTOINCREMENT,
       semester_id INTEGER NOT NULL,
       course_id INTEGER NOT NULL,
+      course_code TEXT,
+      course_name TEXT,
       group_id INTEGER,
+      group_code TEXT,
       exam_type TEXT NOT NULL,
       exam_date TEXT NOT NULL,
       start_time TEXT,
@@ -53,4 +63,8 @@ export function initRecordsSchema(db: DatabaseSync): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+
+  ensureColumn(db, 'exam_schedules', 'course_code', 'TEXT');
+  ensureColumn(db, 'exam_schedules', 'course_name', 'TEXT');
+  ensureColumn(db, 'exam_schedules', 'group_code', 'TEXT');
 }

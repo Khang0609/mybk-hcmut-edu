@@ -10,7 +10,7 @@ import type {
 export interface PortalRepository {
   getProfile: (studentId: StudentId) => StudentProfileData | null;
   updateContact: (studentId: StudentId, personalEmail: string, phone: string) => StudentProfileData | null;
-  getExamSchedules: () => ExamScheduleDto[];
+  getExamSchedules: (studentId: StudentId) => ExamScheduleDto[];
   getGradesOverview: (studentId: StudentId) => GradesOverviewDto;
   getTuitionInvoices: (studentId: StudentId) => TuitionRecordDto[];
   getServiceRequests: (studentId: StudentId) => ServiceRequestDto[];

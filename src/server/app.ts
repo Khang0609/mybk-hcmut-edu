@@ -24,7 +24,7 @@ export function createApiApp({
   }
 
   app.notFound(c => {
-    return c.json({ ok: false, code: 'ERROR', msg: 'Not found', message: 'Not found' }, 404);
+    return c.json({ ok: false, code: 'ERROR', message: 'Not found' }, 404);
   });
 
   return app;

@@ -70,8 +70,8 @@ export interface HistoryEntry {
 }
 
 export interface ScheduleConflict {
-  conflictCourse: Course;
-  conflictGroup: ClassGroup;
+  conflictCourse: { monHocId: CourseId; maMH: string; tenMH: string };
+  conflictGroup: { nlmhId: GroupId; nhomLop: string };
   slot: ScheduleSlot;
 }
 
@@ -85,7 +85,26 @@ export type RegisterResult =
 
 export type ApiResponse<T> =
   | { ok: true; code: 'SUCCESS' | 'OK'; data: T; message?: string }
-  | { ok: false; code: 'ERROR'; message: string; msg?: string };
+  | { ok: false; code: 'ERROR'; message: string };
+
+export interface DkmhCatalogPage {
+  courses: Course[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  totalCourses: number;
+  totalGroups: number;
+  maxCredits: number;
+}
+
+export interface DkmhStateDto {
+  registrations: RegistrationRecord[];
+  registeredCourses: Course[];
+  history: HistoryEntry[];
+  confirmed: boolean;
+  maxCredits: number;
+}
 
 export interface DkmhMetrics {
   totalRequests: number;
@@ -193,9 +212,19 @@ export interface TuitionRecordDto {
   paidAt: string;
 }
 
+export type ServiceType =
+  | 'CONFIRMATION_LETTER'
+  | 'TRANSCRIPT'
+  | 'EXAM_REVIEW'
+  | 'EXAM_POSTPONE'
+  | 'COURSE_WITHDRAW'
+  | 'CARD_PRINT'
+  | 'BKPAY_INVOICE'
+  | 'GRADUATION';
+
 export interface ServiceRequestDto {
   requestId: number;
-  serviceType: string;
+  serviceType: ServiceType | string;
   semester: string;
   note: string;
   status: string;

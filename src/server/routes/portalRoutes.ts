@@ -1,10 +1,12 @@
 import { Hono } from 'hono';
-import { toStudentId } from '../../shared/parsers.ts';
+import {
+  parseContactPayload,
+  parseServiceRequestPayload,
+  toStudentId
+} from '../../shared/parsers.ts';
 import type { PortalRepository } from '../repositories/portalRepository.ts';
 
-export function createPortalRoutes(repo: PortalRepository): Hono {
-  const routes = new Hono();
-
+function registerPortalReadRoutes(routes: Hono, repo: PortalRepository): void {
   routes.get('/profile/:studentId', c => {
     const studentId = toStudentId(c.req.param('studentId'));
     if (!studentId) return c.json({ ok: false, code: 'ERROR', message: 'Invalid studentId' }, 400);
@@ -13,20 +15,10 @@ export function createPortalRoutes(repo: PortalRepository): Hono {
     return c.json({ ok: true, code: 'OK', data }, 200);
   });
 
-  routes.patch('/profile/:studentId', async c => {
+  routes.get('/schedule/:studentId', c => {
     const studentId = toStudentId(c.req.param('studentId'));
     if (!studentId) return c.json({ ok: false, code: 'ERROR', message: 'Invalid studentId' }, 400);
-    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || typeof body.personalEmail !== 'string' || typeof body.phone !== 'string') {
-      return c.json({ ok: false, code: 'ERROR', message: 'Invalid payload' }, 400);
-    }
-    const updated = repo.updateContact(studentId, body.personalEmail.trim(), body.phone.trim());
-    if (!updated) return c.json({ ok: false, code: 'ERROR', message: 'Student not found' }, 404);
-    return c.json({ ok: true, code: 'OK', data: updated }, 200);
-  });
-
-  routes.get('/schedule/:studentId', c => {
-    return c.json({ ok: true, code: 'OK', data: { exams: repo.getExamSchedules() } }, 200);
+    return c.json({ ok: true, code: 'OK', data: { exams: repo.getExamSchedules(studentId) } }, 200);
   });
 
   routes.get('/grades/:studentId', c => {
@@ -46,15 +38,31 @@ export function createPortalRoutes(repo: PortalRepository): Hono {
     if (!studentId) return c.json({ ok: false, code: 'ERROR', message: 'Invalid studentId' }, 400);
     return c.json({ ok: true, code: 'OK', data: { requests: repo.getServiceRequests(studentId) } }, 200);
   });
+}
+
+function registerPortalWriteRoutes(routes: Hono, repo: PortalRepository): void {
+  routes.patch('/profile/:studentId', async c => {
+    const studentId = toStudentId(c.req.param('studentId'));
+    if (!studentId) return c.json({ ok: false, code: 'ERROR', message: 'Invalid studentId' }, 400);
+    const raw = (await c.req.json().catch(() => null)) as unknown;
+    const payload = parseContactPayload(raw);
+    if (!payload) {
+      return c.json({ ok: false, code: 'ERROR', message: 'Email hoặc số điện thoại không hợp lệ' }, 400);
+    }
+    const updated = repo.updateContact(studentId, payload.personalEmail, payload.phone);
+    if (!updated) return c.json({ ok: false, code: 'ERROR', message: 'Student not found' }, 404);
+    return c.json({ ok: true, code: 'OK', data: updated }, 200);
+  });
 
   routes.post('/services/:studentId', async c => {
     const studentId = toStudentId(c.req.param('studentId'));
     if (!studentId) return c.json({ ok: false, code: 'ERROR', message: 'Invalid studentId' }, 400);
-    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || typeof body.serviceType !== 'string' || typeof body.note !== 'string') {
-      return c.json({ ok: false, code: 'ERROR', message: 'Invalid payload' }, 400);
+    const raw = (await c.req.json().catch(() => null)) as unknown;
+    const payload = parseServiceRequestPayload(raw);
+    if (!payload) {
+      return c.json({ ok: false, code: 'ERROR', message: 'Dữ liệu yêu cầu dịch vụ không hợp lệ' }, 400);
     }
-    const created = repo.createServiceRequest(studentId, body.serviceType, String(body.semester ?? '20261'), body.note.trim());
+    const created = repo.createServiceRequest(studentId, payload.serviceType, payload.semester, payload.note);
     return c.json({ ok: true, code: 'OK', data: created }, 201);
   });
 
@@ -68,6 +76,11 @@ export function createPortalRoutes(repo: PortalRepository): Hono {
     if (!deleted) return c.json({ ok: false, code: 'ERROR', message: 'Not found' }, 404);
     return c.json({ ok: true, code: 'OK', data: { requestId: reqId } }, 200);
   });
+}
 
+export function createPortalRoutes(repo: PortalRepository): Hono {
+  const routes = new Hono();
+  registerPortalReadRoutes(routes, repo);
+  registerPortalWriteRoutes(routes, repo);
   return routes;
 }
